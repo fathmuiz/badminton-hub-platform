@@ -1,0 +1,119 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.js';
+
+:root {
+    --font-size: 16px;
+    --background: #F6F5F0;
+    --foreground: #101D16;
+    --card: #ffffff;
+    --card-foreground: #101D16;
+    --popover: #ffffff;
+    --popover-foreground: #101D16;
+    --primary: #113D25;
+    --primary-foreground: #F6EBD0;
+    --secondary: #EEF1EC;
+    --secondary-foreground: #0B2B1A;
+    --muted: #E4E7E1;
+    --muted-foreground: #526158;
+    --accent: #D9A736;
+    --accent-foreground: #0B2B1A;
+    --destructive: #C53030;
+    --destructive-foreground: #ffffff;
+    --border: #DCE1DB;
+    --input: transparent;
+    --input-background: #F6F5F0;
+    --switch-background: #CBD2C9;
+    --ring: #113D25;
+    --chart-1: #113D25;
+    --chart-2: #D9A736;
+    --chart-3: #2A6B44;
+    --chart-4: #B8861E;
+    --chart-5: #C53030;
+    --radius: 0.25rem;
+    --sidebar: #0B2B1A;
+    --sidebar-foreground: #F6EBD0;
+    --sidebar-primary: #D9A736;
+    --sidebar-primary-foreground: #0B2B1A;
+    --sidebar-accent: #16472C;
+    --sidebar-accent-foreground: #F6EBD0;
+    --sidebar-border: rgba(217, 167, 54, 0.18);
+    --sidebar-ring: #D9A736;
+}
+
+@theme inline {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-input-background: var(--input-background);
+    --color-switch-background: var(--switch-background);
+    --color-ring: var(--ring);
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+    * {
+        border-color: var(--border);
+    }
+
+    html {
+        font-size: var(--font-size);
+        scroll-behavior: smooth;
+    }
+
+    body {
+        font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+        background-color: var(--background);
+        color: var(--foreground);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+        cursor: pointer;
+    }
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+@media print {
+    aside, header, .no-print {
+        display: none !important;
+    }
+    main {
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+}
