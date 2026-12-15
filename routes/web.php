@@ -73,6 +73,7 @@ Route::prefix('admin')
     ->middleware(['auth', 'role:admin'])
     ->group(function (): void {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard.page');
 
         Route::get('/courts', [AdminCourtController::class, 'index'])->name('courts');
         Route::post('/courts', [AdminCourtController::class, 'store'])->name('courts.store');
