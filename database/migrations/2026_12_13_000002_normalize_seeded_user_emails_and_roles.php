@@ -36,7 +36,5 @@ return new class extends Migration
     /**
      * Keep normalized account data and retired roles unchanged if this migration is rolled back.
      */
-    public function down(): void
-    {
-    }
+    public function down(): void {}
 };

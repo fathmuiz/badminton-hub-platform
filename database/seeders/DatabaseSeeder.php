@@ -10,6 +10,7 @@ use App\Enums\UserRole;
 use App\Models\BackupLog;
 use App\Models\Booking;
 use App\Models\Court;
+use App\Models\PaymentTransaction;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
@@ -30,7 +31,7 @@ class DatabaseSeeder extends Seeder
         $courtA = Court::query()->firstOrCreate(
             ['name' => 'Lapangan Merah'],
             [
-                'price_per_hour' => 55000,
+                'price_per_hour' => Court::PRICE_PER_HOUR,
                 'description' => 'Karpet vinyl merah berdaya cengkeram tinggi dengan jarak antar lapangan yang nyaman.',
                 'image' => '/images/WhatsApp_Image_2026-12-03_at_16.44.37.jpeg',
                 'is_active' => true,
@@ -40,7 +41,7 @@ class DatabaseSeeder extends Seeder
         $courtB = Court::query()->firstOrCreate(
             ['name' => 'Lapangan Hijau'],
             [
-                'price_per_hour' => 55000,
+                'price_per_hour' => Court::PRICE_PER_HOUR,
                 'description' => 'Karpet vinyl hijau di posisi tengah arena dengan sirkulasi udara lega dan net kompetisi.',
                 'image' => '/images/WhatsApp_Image_2026-12-03_at_16.44.40.jpeg',
                 'is_active' => true,
@@ -50,14 +51,14 @@ class DatabaseSeeder extends Seeder
         $courtC = Court::query()->firstOrCreate(
             ['name' => 'Lapangan Biru'],
             [
-                'price_per_hour' => 55000,
+                'price_per_hour' => Court::PRICE_PER_HOUR,
                 'description' => 'Karpet vinyl biru standar kompetisi dengan pencahayaan LED merata dan garis presisi.',
                 'image' => '/images/WhatsApp_Image_2026-12-03_at_16.44.39.jpeg',
                 'is_active' => true,
             ],
         );
 
-        if ($hasExistingData) {
+        if ($hasExistingData || app()->environment('production')) {
             return;
         }
 
@@ -86,7 +87,7 @@ class DatabaseSeeder extends Seeder
             'name' => 'H. Hendra Wijaya',
             'email' => 'hendra.wijaya@gmail.com',
             'phone' => '081298765432',
-            'password' => Hash::make('owner123'),
+            'password' => Hash::make('admin123'),
             'role' => UserRole::Admin,
             'joined_at' => '2023-06-01',
             'email_verified_at' => $now,
@@ -161,7 +162,9 @@ class DatabaseSeeder extends Seeder
         $dMinus2 = $now->copy()->subDays(2)->format('Y-m-d');
         $dMinus4 = $now->copy()->subDays(4)->format('Y-m-d');
 
-        $codePrefix = fn (string $date, string $seq): string => 'LB-' . str_replace('-', '', $date) . '-' . $seq;
+        $codePrefix = fn (string $date, string $seq): string => 'LB-'.str_replace('-', '', $date).'-'.$seq;
+        $twoHoursPrice = 2 * Court::PRICE_PER_HOUR;
+        $threeHoursPrice = 3 * Court::PRICE_PER_HOUR;
 
         $seedBookings = [
             [
@@ -171,15 +174,17 @@ class DatabaseSeeder extends Seeder
                 'date' => $dTomorrow,
                 'start_hour' => 19,
                 'end_hour' => 21,
-                'total_price' => 160000,
-                'paid_amount' => 160000,
+                'total_price' => $twoHoursPrice,
+                'paid_amount' => $twoHoursPrice,
                 'remaining_amount' => 0,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::Lunas,
                 'status' => BookingStatus::Dikonfirmasi,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => '/images/WhatsApp_Image_2026-12-03_at_16.44.52.jpeg',
-                'payment_proof_label' => 'Transfer BCA Lunas — Rp 160.000',
+                'channel' => 'qris',
+                'provider' => 'midtrans',
+                'order_id' => 'GOR-'.str_replace('-', '', $dTomorrow).'-SD01',
+                'paid_at' => $now->copy()->subHours(4),
                 'admin_notes' => null,
                 'verified_by' => $admin->id,
                 'verified_at' => $now->copy()->subHours(4),
@@ -191,15 +196,17 @@ class DatabaseSeeder extends Seeder
                 'date' => $dToday,
                 'start_hour' => 20,
                 'end_hour' => 22,
-                'total_price' => 160000,
-                'paid_amount' => 160000,
+                'total_price' => $twoHoursPrice,
+                'paid_amount' => $twoHoursPrice,
                 'remaining_amount' => 0,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::Lunas,
-                'status' => BookingStatus::MenungguVerifikasi,
+                'status' => BookingStatus::Dikonfirmasi,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => '/images/WhatsApp_Image_2026-12-03_at_16.44.40.jpeg',
-                'payment_proof_label' => 'Bukti Transfer BCA Lunas — Rp 160.000',
+                'channel' => 'qris',
+                'provider' => 'midtrans',
+                'order_id' => 'GOR-'.str_replace('-', '', $dToday).'-SD02',
+                'paid_at' => $now->copy()->subHours(3),
                 'admin_notes' => null,
             ],
             [
@@ -209,15 +216,17 @@ class DatabaseSeeder extends Seeder
                 'date' => $dPlus2,
                 'start_hour' => 16,
                 'end_hour' => 18,
-                'total_price' => 160000,
+                'total_price' => $twoHoursPrice,
                 'paid_amount' => 0,
-                'remaining_amount' => 160000,
+                'remaining_amount' => $twoHoursPrice,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::BelumBayar,
                 'status' => BookingStatus::MenungguPembayaran,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => null,
-                'payment_proof_label' => null,
+                'channel' => 'qris',
+                'provider' => 'midtrans',
+                'order_id' => 'GOR-'.str_replace('-', '', $dPlus2).'-SD03',
+                'expires_at' => $now->copy()->addMinutes(15),
                 'admin_notes' => null,
             ],
             [
@@ -227,15 +236,17 @@ class DatabaseSeeder extends Seeder
                 'date' => $dMinus1,
                 'start_hour' => 18,
                 'end_hour' => 20,
-                'total_price' => 160000,
-                'paid_amount' => 160000,
+                'total_price' => $twoHoursPrice,
+                'paid_amount' => $twoHoursPrice,
                 'remaining_amount' => 0,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::Lunas,
                 'status' => BookingStatus::Selesai,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => '/images/WhatsApp_Image_2026-12-03_at_16.44.37.jpeg',
-                'payment_proof_label' => 'Transfer BCA Lunas — Rp 160.000',
+                'channel' => 'qris',
+                'provider' => 'midtrans',
+                'order_id' => 'GOR-'.str_replace('-', '', $dMinus1).'-SD04',
+                'paid_at' => $now->copy()->subDay(),
                 'admin_notes' => null,
                 'verified_by' => $admin->id,
                 'verified_at' => $now->copy()->subDay(),
@@ -247,16 +258,14 @@ class DatabaseSeeder extends Seeder
                 'date' => $dMinus4,
                 'start_hour' => 8,
                 'end_hour' => 10,
-                'total_price' => 160000,
+                'total_price' => $twoHoursPrice,
                 'paid_amount' => 0,
-                'remaining_amount' => 160000,
+                'remaining_amount' => $twoHoursPrice,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::BelumBayar,
                 'status' => BookingStatus::Dibatalkan,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => null,
-                'payment_proof_label' => null,
-                'admin_notes' => 'Dibatalkan oleh pelanggan sebelum melakukan transfer.',
+                'admin_notes' => 'Dibatalkan oleh pelanggan sebelum melakukan pembayaran.',
             ],
             [
                 'code' => $codePrefix($dToday, '006'),
@@ -265,15 +274,17 @@ class DatabaseSeeder extends Seeder
                 'date' => $dToday,
                 'start_hour' => 8,
                 'end_hour' => 10,
-                'total_price' => 160000,
-                'paid_amount' => 160000,
+                'total_price' => $twoHoursPrice,
+                'paid_amount' => $twoHoursPrice,
                 'remaining_amount' => 0,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::Lunas,
                 'status' => BookingStatus::Dikonfirmasi,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => '/images/WhatsApp_Image_2026-12-03_at_16.44.39.jpeg',
-                'payment_proof_label' => 'Transfer BCA Lunas — Rp 160.000',
+                'channel' => 'qris',
+                'provider' => 'midtrans',
+                'order_id' => 'GOR-'.str_replace('-', '', $dToday).'-SD06',
+                'paid_at' => $now->copy()->subHours(12),
                 'admin_notes' => null,
                 'verified_by' => $admin->id,
                 'verified_at' => $now->copy()->subHours(12),
@@ -285,15 +296,16 @@ class DatabaseSeeder extends Seeder
                 'date' => $dToday,
                 'start_hour' => 17,
                 'end_hour' => 19,
-                'total_price' => 160000,
-                'paid_amount' => 160000,
+                'total_price' => $twoHoursPrice,
+                'paid_amount' => $twoHoursPrice,
                 'remaining_amount' => 0,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::Lunas,
                 'status' => BookingStatus::Dikonfirmasi,
                 'booking_source' => BookingSource::Offline,
-                'payment_proof' => null,
-                'payment_proof_label' => 'Pembayaran Tunai Kasir (Lunas) — Rp 160.000',
+                'channel' => 'cash',
+                'provider' => 'manual',
+                'paid_at' => $now->copy()->subHours(4),
                 'admin_notes' => 'Booking offline via WhatsApp / Kasir GOR.',
                 'verified_by' => $admin->id,
                 'verified_at' => $now->copy()->subHours(4),
@@ -305,15 +317,15 @@ class DatabaseSeeder extends Seeder
                 'date' => $dToday,
                 'start_hour' => 19,
                 'end_hour' => 22,
-                'total_price' => 240000,
-                'paid_amount' => 240000,
-                'remaining_amount' => 0,
+                'total_price' => $threeHoursPrice,
+                'paid_amount' => 0,
+                'remaining_amount' => $threeHoursPrice,
                 'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::Lunas,
+                'payment_status' => PaymentStatus::BelumBayar,
                 'status' => BookingStatus::MenungguVerifikasi,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => '/images/WhatsApp_Image_2026-12-03_at_16.44.40.jpeg',
-                'payment_proof_label' => 'Transfer BCA Lunas — Rp 240.000',
+                'channel' => 'qris',
+                'provider' => 'manual',
                 'admin_notes' => null,
             ],
             [
@@ -323,15 +335,17 @@ class DatabaseSeeder extends Seeder
                 'date' => $dToday,
                 'start_hour' => 13,
                 'end_hour' => 15,
-                'total_price' => 160000,
+                'total_price' => $twoHoursPrice,
                 'paid_amount' => 0,
-                'remaining_amount' => 160000,
+                'remaining_amount' => $twoHoursPrice,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::BelumBayar,
                 'status' => BookingStatus::MenungguPembayaran,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => null,
-                'payment_proof_label' => null,
+                'channel' => 'qris',
+                'provider' => 'midtrans',
+                'order_id' => 'GOR-'.str_replace('-', '', $dToday).'-SD09',
+                'expires_at' => $now->copy()->addMinutes(15),
                 'admin_notes' => null,
             ],
             [
@@ -341,15 +355,17 @@ class DatabaseSeeder extends Seeder
                 'date' => $dMinus2,
                 'start_hour' => 17,
                 'end_hour' => 19,
-                'total_price' => 160000,
-                'paid_amount' => 160000,
+                'total_price' => $twoHoursPrice,
+                'paid_amount' => $twoHoursPrice,
                 'remaining_amount' => 0,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::Lunas,
                 'status' => BookingStatus::Selesai,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => '/images/WhatsApp_Image_2026-12-03_at_16.44.39.jpeg',
-                'payment_proof_label' => 'Transfer BCA Lunas — Rp 160.000',
+                'channel' => 'qris',
+                'provider' => 'midtrans',
+                'order_id' => 'GOR-'.str_replace('-', '', $dMinus2).'-SD10',
+                'paid_at' => $now->copy()->subDays(2),
                 'admin_notes' => null,
                 'verified_by' => $admin->id,
                 'verified_at' => $now->copy()->subDays(2),
@@ -361,15 +377,16 @@ class DatabaseSeeder extends Seeder
                 'date' => $dPlus3,
                 'start_hour' => 9,
                 'end_hour' => 11,
-                'total_price' => 160000,
-                'paid_amount' => 160000,
+                'total_price' => $twoHoursPrice,
+                'paid_amount' => $twoHoursPrice,
                 'remaining_amount' => 0,
                 'payment_scheme' => PaymentScheme::Lunas,
                 'payment_status' => PaymentStatus::Lunas,
                 'status' => BookingStatus::Dikonfirmasi,
                 'booking_source' => BookingSource::Offline,
-                'payment_proof' => null,
-                'payment_proof_label' => 'Pembayaran Tunai Kasir (Lunas) — Rp 160.000',
+                'channel' => 'cash',
+                'provider' => 'manual',
+                'paid_at' => $now->copy()->subHours(6),
                 'admin_notes' => 'Member rutin pagi.',
                 'verified_by' => $admin->id,
                 'verified_at' => $now->copy()->subHours(6),
@@ -395,9 +412,12 @@ class DatabaseSeeder extends Seeder
         $seq = 12;
         foreach ($historicalConfigs as $cfg) {
             $dStr = $now->copy()->subDays($cfg['offsetDays'])->format('Y-m-d');
-            $total = ($cfg['end'] - $cfg['start']) * 80000;
+            $total = ($cfg['end'] - $cfg['start']) * Court::PRICE_PER_HOUR;
+            $seqStr = str_pad((string) $seq++, 3, '0', STR_PAD_LEFT);
+            $paidAt = $now->copy()->subDays($cfg['offsetDays']);
+
             $seedBookings[] = [
-                'code' => $codePrefix($dStr, str_pad((string) $seq++, 3, '0', STR_PAD_LEFT)),
+                'code' => $codePrefix($dStr, $seqStr),
                 'user' => $cfg['user'],
                 'court' => $cfg['court'],
                 'date' => $dStr,
@@ -410,17 +430,20 @@ class DatabaseSeeder extends Seeder
                 'payment_status' => PaymentStatus::Lunas,
                 'status' => BookingStatus::Selesai,
                 'booking_source' => BookingSource::Online,
-                'payment_proof' => '/images/WhatsApp_Image_2026-12-03_at_16.44.39.jpeg',
-                'payment_proof_label' => 'Transfer BCA Lunas',
+                'channel' => 'qris',
+                'provider' => 'midtrans',
+                'order_id' => 'GOR-'.str_replace('-', '', $dStr).'-S'.$seqStr,
+                'paid_at' => $paidAt,
                 'admin_notes' => null,
                 'verified_by' => $admin->id,
-                'verified_at' => $now->copy()->subDays($cfg['offsetDays']),
+                'verified_at' => $paidAt,
             ];
         }
 
         foreach ($seedBookings as $b) {
-            Booking::query()->create([
+            $booking = Booking::query()->create([
                 'code' => $b['code'],
+                'order_id' => $b['order_id'] ?? null,
                 'user_id' => $b['user']->id,
                 'customer_name' => $b['user']->name,
                 'customer_email' => $b['user']->email,
@@ -436,18 +459,48 @@ class DatabaseSeeder extends Seeder
                 'payment_scheme' => $b['payment_scheme'],
                 'payment_status' => $b['payment_status'],
                 'status' => $b['status'],
+                'payment_type' => $b['payment_status'] === PaymentStatus::Lunas ? ($b['channel'] ?? null) : null,
+                'paid_at' => $b['paid_at'] ?? null,
+                'expires_at' => $b['expires_at'] ?? null,
                 'booking_source' => $b['booking_source'],
-                'payment_proof' => $b['payment_proof'],
-                'payment_proof_label' => $b['payment_proof_label'],
                 'admin_notes' => $b['admin_notes'],
                 'verified_by' => $b['verified_by'] ?? null,
                 'verified_at' => $b['verified_at'] ?? null,
+            ]);
+
+            if ($b['status'] === BookingStatus::Dibatalkan) {
+                continue;
+            }
+
+            $txStatus = match ($b['status']) {
+                BookingStatus::MenungguPembayaran => 'pending',
+                BookingStatus::MenungguVerifikasi => 'waiting_verification',
+                default => 'paid',
+            };
+
+            PaymentTransaction::query()->create([
+                'booking_id' => $booking->id,
+                'channel' => $b['channel'] ?? 'qris',
+                'purpose' => 'full',
+                'amount' => $b['total_price'],
+                'status' => $txStatus,
+                'provider' => $b['provider'] ?? 'midtrans',
+                'provider_order_id' => $b['order_id'] ?? null,
+                'expires_at' => $b['expires_at'] ?? null,
+                'paid_at' => $txStatus === 'paid' ? ($b['paid_at'] ?? $now) : null,
+                'verified_by' => $txStatus === 'paid'
+                    ? ($b['verified_by'] ?? (($b['provider'] ?? null) === 'manual' ? $admin->id : null))
+                    : null,
+                'verified_at' => $txStatus === 'paid'
+                    ? ($b['verified_at'] ?? (($b['provider'] ?? null) === 'manual' ? $now : null))
+                    : null,
+                'notes' => 'Data seed transaksi pembayaran.',
             ]);
         }
 
         // 4. Initial Backup Logs
         BackupLog::query()->create([
-            'filename' => 'lebah_badminton_backup_' . $now->copy()->subDays(1)->format('Y-m-d_His') . '.json',
+            'filename' => 'lebah_badminton_backup_'.$now->copy()->subDays(1)->format('Y-m-d_His').'.json',
             'format' => 'JSON',
             'file_path' => null,
             'size_bytes' => 151552,
@@ -461,7 +514,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         BackupLog::query()->create([
-            'filename' => 'lebah_badminton_backup_' . $now->copy()->subDays(7)->format('Y-m-d_091500') . '.sql',
+            'filename' => 'lebah_badminton_backup_'.$now->copy()->subDays(7)->format('Y-m-d_091500').'.sql',
             'format' => 'SQL',
             'file_path' => null,
             'size_bytes' => 319488,

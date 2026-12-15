@@ -29,19 +29,6 @@ class GorService
     }
 
     /**
-     * @return array{bankName: string, accountNumber: string, accountName: string, branchName: string}
-     */
-    public static function bankInfo(): array
-    {
-        return [
-            'bankName' => 'Bank BCA',
-            'accountNumber' => '1234567890',
-            'accountName' => 'LEBAH BADMINTON',
-            'branchName' => 'Cabang Ciledug, Tangerang',
-        ];
-    }
-
-    /**
      * @return array<int, int>
      */
     public static function timeSlots(): array
@@ -51,7 +38,7 @@ class GorService
 
     public static function formatCurrency(int|float $amount): string
     {
-        return 'Rp ' . number_format((int) $amount, 0, ',', '.');
+        return 'Rp '.number_format((int) $amount, 0, ',', '.');
     }
 
     public static function formatDateIndo(string $dateStr): string
@@ -61,6 +48,6 @@ class GorService
 
     public static function formatTime(int $hour): string
     {
-        return str_pad((string) $hour, 2, '0', STR_PAD_LEFT) . ':00';
+        return str_pad((string) $hour, 2, '0', STR_PAD_LEFT).':00';
     }
 }

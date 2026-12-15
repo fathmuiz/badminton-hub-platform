@@ -22,7 +22,6 @@ trait SharesGorViewData
 
         return [
             'gor' => GorService::gorInfo(),
-            'bank' => GorService::bankInfo(),
             'timeSlots' => GorService::timeSlots(),
             'currentUser' => $user ? $user->toFrontendArray() : null,
             'pendingVerificationCount' => $pendingVerificationCount,
