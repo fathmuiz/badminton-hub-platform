@@ -1,5 +1,21 @@
 <?php
 
+$mailHost = (string) env('MAIL_HOST', 'smtp.gmail.com');
+$isGmailHost = strcasecmp($mailHost, 'smtp.gmail.com') === 0;
+$mailScheme = strtolower((string) env('MAIL_SCHEME', ''));
+$mailEncryption = strtolower((string) env('MAIL_ENCRYPTION', ''));
+$usesImplicitTls = $mailScheme === 'smtps' || in_array($mailEncryption, ['ssl', 'smtps'], true);
+$usesStartTls = $mailScheme === 'smtp' || $mailEncryption === 'tls';
+$defaultMailPort = $usesImplicitTls || (! $usesStartTls && $isGmailHost) ? 465 : 587;
+$configuredMailPort = trim((string) env('MAIL_PORT', ''));
+$mailPort = $configuredMailPort === '' ? $defaultMailPort : (int) $configuredMailPort;
+
+if ($mailPort === 465 || $usesImplicitTls) {
+    $mailScheme = 'smtps';
+} elseif ($mailScheme === '') {
+    $mailScheme = $mailEncryption === 'tls' ? 'smtp' : null;
+}
+
 return [
 
     /*
@@ -38,14 +54,21 @@ return [
     'mailers' => [
 
         'smtp' => [
-            'transport' => 'smtp',
-            'scheme' => env('MAIL_SCHEME'),
+            'transport' => $isGmailHost ? 'gmail_ipv4' : 'smtp',
+            'scheme' => $mailScheme,
             'url' => env('MAIL_URL'),
-            'host' => env('MAIL_HOST', '127.0.0.1'),
-            'port' => env('MAIL_PORT', 2525),
-            'username' => env('MAIL_USERNAME'),
+            'host' => $mailHost,
+            'port' => $mailPort,
+            'username' => env('MAIL_USERNAME', 'gorbadmintonlebah@gmail.com'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            'timeout' => 10,
+            'stream' => [
+                'ssl' => [
+                    'allow_self_signed' => false,
+                    'verify_peer' => true,
+                    'verify_peer_name' => true,
+                ],
+            ],
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
@@ -111,8 +134,10 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        'address' => $isGmailHost
+            ? env('MAIL_USERNAME', 'gorbadmintonlebah@gmail.com')
+            : env('MAIL_FROM_ADDRESS', env('MAIL_USERNAME', 'gorbadmintonlebah@gmail.com')),
+        'name' => env('MAIL_FROM_NAME', 'Hall GOR Badminton Lebah'),
     ],
 
 ];
