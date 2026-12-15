@@ -34,14 +34,19 @@ class DatabaseSeederTest extends TestCase
             Court::query()->orderBy('id')->pluck('name')->all(),
         );
         $this->assertSame(3, Court::query()->where('is_active', true)->count());
-                $this->assertSame(
-                    [55000, 55000, 55000],
-                    Court::query()->orderBy('id')->pluck('price_per_hour')->all(),
-                );
+        $this->assertSame(
+            [55000, 55000, 55000],
+            Court::query()->orderBy('id')->pluck('price_per_hour')->all(),
+        );
         $this->assertSame(
             ['Lapangan Biru', 'Lapangan Hijau', 'Lapangan Merah'],
             Booking::query()->select('court_name')->distinct()->orderBy('court_name')->pluck('court_name')->all(),
         );
+
+        $this->assertDatabaseMissing('payment_transactions', [
+            'status' => 'waiting_verification',
+            'channel' => 'manual_transfer',
+        ]);
 
         $firstRunCounts = [
             Court::query()->count(),
@@ -56,6 +61,17 @@ class DatabaseSeederTest extends TestCase
             User::query()->count(),
             Booking::query()->count(),
         ]);
+    }
+
+    public function test_production_seeder_does_not_create_sample_accounts_or_bookings(): void
+    {
+        $this->app->detectEnvironment(static fn (): string => 'production');
+
+        app(DatabaseSeeder::class)->run();
+
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('bookings', 0);
+        $this->assertDatabaseCount('courts', 3);
     }
 
     public function test_customer_schedule_lists_all_three_named_courts(): void

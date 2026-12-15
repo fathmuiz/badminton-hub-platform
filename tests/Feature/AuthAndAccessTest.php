@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Court;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -45,6 +46,10 @@ class AuthAndAccessTest extends TestCase
     {
         foreach (['/login', '/register'] as $path) {
             $response = $this->get($path)->assertOk();
+
+            if ($path === '/login') {
+                $response->assertSee('pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\\.com"', false);
+            }
 
             if ($path === '/register') {
                 $response->assertSee('pattern=', false)
@@ -213,8 +218,20 @@ class AuthAndAccessTest extends TestCase
         $this->assertAuthenticatedAs($admin);
     }
 
-    public function test_customer_cannot_access_admin_routes(): void
+    public function test_admin_routes_are_protected_from_guests_and_customers(): void
     {
+        $adminRoutes = collect(app('router')->getRoutes())
+            ->filter(fn (RoutingRoute $route): bool => str_starts_with($route->getName() ?? '', 'admin.'));
+
+        $this->assertNotEmpty($adminRoutes);
+
+        foreach ($adminRoutes as $route) {
+            $this->assertContains('role:admin', $route->middleware(), $route->getName());
+        }
+
+        $this->get('/admin')->assertRedirect(route('login'));
+        $this->postJson('/admin/backup/export')->assertUnauthorized();
+
         $customer = User::factory()->create([
             'role' => UserRole::Customer,
             'phone' => '081200000002',
@@ -230,6 +247,34 @@ class AuthAndAccessTest extends TestCase
                 'price_per_hour' => 55000,
             ])
             ->assertForbidden();
+
+        $this->actingAs($customer)
+            ->get('/admin/backup')
+            ->assertForbidden();
+
+        $this->actingAs($customer)
+            ->postJson('/admin/backup/export')
+            ->assertForbidden();
+    }
+
+    public function test_login_rejects_accounts_outside_the_gmail_domain(): void
+    {
+        User::factory()->create([
+            'email' => 'rina@yahoo.com',
+            'password' => Hash::make('password123'),
+        ]);
+
+        $this->from('/login')
+            ->post('/login', [
+                'email' => 'rina@yahoo.com',
+                'password' => 'password123',
+            ])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors([
+                'email' => 'Login wajib menggunakan alamat email @gmail.com.',
+            ]);
+
+        $this->assertGuest();
     }
 
     public function test_authenticated_user_can_update_profile_and_password(): void
@@ -253,6 +298,15 @@ class AuthAndAccessTest extends TestCase
             'name' => 'Nama Baru',
             'phone' => '089999999999',
         ]);
+
+        $this->actingAs($user)
+            ->putJson('/profile/password', [
+                'current_password' => 'oldpass123',
+                'password' => 'short77',
+                'password_confirmation' => 'short77',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('password');
 
         $this->actingAs($user)
             ->putJson('/profile/password', [

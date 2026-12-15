@@ -185,6 +185,54 @@ class PasswordResetOtpTest extends TestCase
         $this->assertDatabaseHas('password_reset_tokens', ['email' => $user->email]);
     }
 
+    public function test_five_wrong_otp_attempts_cancel_the_token_and_preserve_the_password(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'pemilik.akun@gmail.com',
+            'password' => 'password-lama-123',
+        ]);
+
+        DB::table('password_reset_tokens')->insert([
+            'email' => $user->email,
+            'token' => Hash::make('123456'),
+            'created_at' => CarbonImmutable::now('Asia/Jakarta'),
+        ]);
+
+        $this->withSession(['password_reset_email' => $user->email]);
+
+        foreach (range(1, 5) as $attempt) {
+            $response = $this->from(route('reset-password'))->post(route('reset-password.update'), [
+                'email' => $user->email,
+                'otp' => '654321',
+                'password' => 'password-baru-123',
+                'password_confirmation' => 'password-baru-123',
+            ]);
+
+            $response->assertRedirect(route('reset-password'))
+                ->assertSessionHasErrors('otp');
+
+            if ($attempt === 5) {
+                $response->assertSessionHasErrors([
+                    'otp' => 'Terlalu banyak percobaan OTP yang salah. Kode OTP telah dibatalkan, silakan minta kode baru.',
+                ]);
+            }
+        }
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+        $this->assertTrue(Hash::check('password-lama-123', $user->fresh()->password));
+
+        $this->from(route('reset-password'))
+            ->post(route('reset-password.update'), [
+                'email' => $user->email,
+                'otp' => '123456',
+                'password' => 'password-baru-123',
+                'password_confirmation' => 'password-baru-123',
+            ])
+            ->assertSessionHasErrors('otp');
+
+        $this->assertTrue(Hash::check('password-lama-123', $user->fresh()->password));
+    }
+
     public function test_expired_otp_is_rejected(): void
     {
         $user = User::factory()->create([

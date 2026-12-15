@@ -12,6 +12,7 @@ use App\Models\Booking;
 use App\Models\Court;
 use App\Models\PaymentTransaction;
 use App\Models\User;
+use App\Services\BackupService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -45,7 +46,7 @@ class AdminOperationsTest extends TestCase
         $sequence = Booking::query()->count() + 1;
 
         return Booking::query()->create([
-            'code' => 'LB-' . str_replace('-', '', $date) . '-' . str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
+            'code' => 'LB-'.str_replace('-', '', $date).'-'.str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
             'user_id' => null,
             'customer_name' => 'Pelanggan Tes',
             'customer_email' => '-',
@@ -195,7 +196,7 @@ class AdminOperationsTest extends TestCase
 
         // 2. Verify pending online booking
         $onlineBooking = Booking::query()->create([
-            'code' => 'LB-' . str_replace('-', '', $date) . '-999',
+            'code' => 'LB-'.str_replace('-', '', $date).'-999',
             'user_id' => $customer->id,
             'customer_name' => $customer->name,
             'customer_email' => $customer->email,
@@ -569,7 +570,7 @@ class AdminOperationsTest extends TestCase
             'paid_at' => Carbon::parse('2026-12-20 10:00:00', 'Asia/Jakarta'),
         ]);
 
-        $initialBackup = app(\App\Services\BackupService::class)->createBackup($admin);
+        $initialBackup = app(BackupService::class)->createBackup($admin);
         $backupContent = Storage::disk('local')->get($initialBackup->file_path);
         $booking->update(['customer_name' => 'Nama Berubah Setelah Backup']);
         PaymentTransaction::query()->where('booking_id', $booking->id)->delete();

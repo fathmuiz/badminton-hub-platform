@@ -9,13 +9,13 @@ use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use App\Models\Booking;
 use App\Models\Court;
-
 use App\Models\User;
 use App\Services\BookingService;
+use App\Services\GorService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class CustomerBookingFlowTest extends TestCase
@@ -35,6 +35,24 @@ class CustomerBookingFlowTest extends TestCase
         Http::fake([
             'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 'snap-test-token'], 200),
         ]);
+    }
+
+    public function test_online_booking_rejects_a_past_date(): void
+    {
+        $customer = User::factory()->create(['role' => UserRole::Customer]);
+        $court = Court::query()->create([
+            'name' => 'Lapangan Tanggal Lampau',
+            'price_per_hour' => 55000,
+            'is_active' => true,
+        ]);
+        $pastDate = Carbon::now('Asia/Jakarta')->subDay()->format('Y-m-d');
+
+        try {
+            app(BookingService::class)->createOnlineBooking($customer, $court->id, $pastDate, 10, 11);
+            $this->fail('Booking online dengan tanggal yang sudah lewat seharusnya ditolak.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('start_hour', $exception->errors());
+        }
     }
 
     public function test_customer_can_book_without_payment_proof_and_prevent_double_booking(): void
@@ -104,7 +122,6 @@ class CustomerBookingFlowTest extends TestCase
             'amount' => 110000,
             'status' => 'pending',
             'provider' => 'midtrans',
-            'proof_path' => null,
         ]);
         $this->actingAs($otherCustomer)->post('/booking', [
             'court_id' => $court->id,
@@ -265,7 +282,7 @@ class CustomerBookingFlowTest extends TestCase
         ]);
         $date = Carbon::now('Asia/Jakarta')->addDay()->format('Y-m-d');
 
-        $this->assertSame(range(7, 21), \App\Services\GorService::timeSlots());
+        $this->assertSame(range(7, 21), GorService::timeSlots());
 
         $this->actingAs($customer)->post('/booking', [
             'court_id' => $court->id,
@@ -370,7 +387,15 @@ class CustomerBookingFlowTest extends TestCase
         ]);
         $date = Carbon::now('Asia/Jakarta')->addDay()->format('Y-m-d');
         $booking = app(BookingService::class)->createOnlineBooking($customer, $court->id, $date, 10, 11);
-        app(BookingService::class)->submitPaymentMethod($booking, 'qris');
+        $booking->update(['status' => BookingStatus::MenungguVerifikasi]);
+        $booking->paymentTransactions()->delete();
+        $booking->paymentTransactions()->create([
+            'channel' => 'manual_transfer',
+            'purpose' => 'full',
+            'amount' => $booking->total_price,
+            'status' => 'waiting_verification',
+            'provider' => 'manual',
+        ]);
 
         app(BookingService::class)->verifyBooking($booking, $admin, 'reject');
 
@@ -394,7 +419,7 @@ class CustomerBookingFlowTest extends TestCase
         $totalPrice = ($endHour - $startHour) * (int) $court->price_per_hour;
 
         return Booking::query()->create([
-            'code' => 'TEST-' . str_replace('-', '', $date) . '-' . $status->value,
+            'code' => 'TEST-'.str_replace('-', '', $date).'-'.$status->value,
             'user_id' => null,
             'customer_name' => 'Pelanggan Test',
             'customer_email' => 'test@example.com',

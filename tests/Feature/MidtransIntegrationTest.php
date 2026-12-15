@@ -13,6 +13,7 @@ use App\Services\BookingService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class MidtransIntegrationTest extends TestCase
@@ -169,6 +170,46 @@ class MidtransIntegrationTest extends TestCase
             ->assertForbidden();
 
         $this->assertSame(BookingStatus::MenungguPembayaran, $booking->fresh()->status);
+    }
+
+    public function test_settlement_with_a_mismatched_gross_amount_is_rejected(): void
+    {
+        $booking = $this->createBooking();
+        $payload = $this->signedPayload($booking, [
+            'gross_amount' => '55000.49',
+            'transaction_status' => 'settlement',
+        ]);
+
+        $this->postJson('/api/midtrans/webhook', $payload)
+            ->assertUnprocessable()
+            ->assertJson(['message' => 'Nominal transaksi Midtrans tidak sesuai dengan total booking.']);
+
+        $this->assertSame(BookingStatus::MenungguPembayaran, $booking->fresh()->status);
+        $this->assertSame(PaymentStatus::BelumBayar, $booking->fresh()->payment_status);
+        $this->assertDatabaseHas('payment_transactions', [
+            'booking_id' => $booking->id,
+            'status' => 'pending',
+        ]);
+    }
+
+    public function test_customer_cancellation_cannot_overwrite_a_settled_webhook(): void
+    {
+        $booking = $this->createBooking();
+        $payload = $this->signedPayload($booking, ['transaction_status' => 'settlement']);
+
+        $this->postJson('/api/midtrans/webhook', $payload)
+            ->assertOk()
+            ->assertJson(['message' => 'paid']);
+
+        try {
+            app(BookingService::class)->cancelBooking($booking);
+            $this->fail('Booking yang sudah lunas seharusnya tidak dapat dibatalkan sebagai hold pembayaran.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('booking', $exception->errors());
+        }
+
+        $this->assertSame(BookingStatus::Dikonfirmasi, $booking->fresh()->status);
+        $this->assertSame(PaymentStatus::Lunas, $booking->fresh()->payment_status);
     }
 
     public function test_expired_webhook_releases_the_slot(): void
