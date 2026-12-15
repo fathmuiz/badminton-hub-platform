@@ -23,14 +23,22 @@ Route::get('/', [LandingController::class, 'index'])->name('landing');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/forgot-password', [PasswordResetOtpController::class, 'showForgotPasswordForm'])->name('forgot-password');
-    Route::post('/forgot-password', [PasswordResetOtpController::class, 'sendOtp'])->name('forgot-password.send');
+    Route::post('/forgot-password', [PasswordResetOtpController::class, 'sendOtp'])
+        ->middleware('throttle:15,1')
+        ->name('forgot-password.send');
     Route::get('/reset-password', [PasswordResetOtpController::class, 'showResetPasswordForm'])->name('reset-password');
-    Route::post('/reset-password', [PasswordResetOtpController::class, 'resetPassword'])->name('reset-password.update');
+    Route::post('/reset-password', [PasswordResetOtpController::class, 'resetPassword'])
+        ->middleware('throttle:15,1')
+        ->name('reset-password.update');
 
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:20,1')
+        ->name('login.post');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])->name('register.post');
+    Route::post('/register', [AuthController::class, 'register'])
+        ->middleware('throttle:15,1')
+        ->name('register.post');
 });
 
 Route::post('/api/midtrans/webhook', MidtransWebhookController::class)->name('midtrans.webhook');

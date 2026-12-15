@@ -11,10 +11,15 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AuthController extends Controller
 {
     use SharesGorViewData;
+
+    private const MAX_LOGIN_ATTEMPTS = 5;
+
+    private const LOGIN_DECAY_SECONDS = 60;
 
     public function showLogin(): Response
     {
@@ -25,20 +30,41 @@ class AuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
+        $rawEmail = (string) $request->input('email', '');
+        $email = strtolower(trim($rawEmail));
+        $request->merge(['email' => $email]);
+
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'email', 'regex:/^[a-zA-Z0-9._%+-]+@gmail\.com$/i'],
             'password' => ['required', 'string'],
+        ], [
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'email.regex' => 'Login wajib menggunakan alamat email @gmail.com.',
+            'password.required' => 'Password wajib diisi.',
         ]);
 
-        $email = strtolower(trim($credentials['email']));
+        $throttleKey = 'login:'.sha1($email.'|'.(string) $request->ip());
+
+        if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()
+                ->withInput(['email' => $email])
+                ->with('login_error', "Terlalu banyak percobaan masuk. Silakan coba lagi dalam {$seconds} detik.");
+        }
+
         $remember = $request->boolean('remember');
 
         if (! Auth::attempt(['email' => $email, 'password' => $credentials['password']], $remember)) {
+            RateLimiter::hit($throttleKey, self::LOGIN_DECAY_SECONDS);
+
             return back()
-                ->withInput(['email' => $request->input('email')])
+                ->withInput(['email' => $email])
                 ->with('login_error', 'Email atau password tidak valid. Silakan coba lagi.');
         }
 
+        RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
 
         /** @var User $user */

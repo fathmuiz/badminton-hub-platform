@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 class PasswordResetOtpController extends Controller
@@ -20,6 +21,10 @@ class PasswordResetOtpController extends Controller
     private const OTP_TTL_MINUTES = 5;
 
     private const RESEND_INTERVAL_SECONDS = 60;
+
+    private const MAX_OTP_ATTEMPTS = 5;
+
+    private const OTP_ATTEMPT_DECAY_SECONDS = 300;
 
     public function showForgotPasswordForm(): Response
     {
@@ -80,6 +85,7 @@ class PasswordResetOtpController extends Controller
                 'created_at' => $now,
             ],
         );
+        RateLimiter::clear($this->otpAttemptKey($validated['email']));
 
         $databaseDurationMs = round((microtime(true) - $databaseStartedAt) * 1000, 2);
         $mailStartedAt = microtime(true);
@@ -182,56 +188,94 @@ class PasswordResetOtpController extends Controller
                 ->withErrors(['email' => 'Email tidak sesuai dengan permintaan kode OTP. Silakan minta kode baru.']);
         }
 
-        $record = DB::table('password_reset_tokens')
-            ->where('email', $validated['email'])
-            ->first();
+        $attemptKey = $this->otpAttemptKey($validated['email']);
+        $result = DB::transaction(function () use ($validated, $attemptKey): string {
+            $record = DB::table('password_reset_tokens')
+                ->where('email', $validated['email'])
+                ->lockForUpdate()
+                ->first();
 
-        if ($record === null) {
-            return back()
-                ->withInput($request->only('email'))
-                ->withErrors(['otp' => 'Kode OTP tidak ditemukan. Silakan kirim ulang OTP.']);
-        }
+            if ($record === null) {
+                return 'not_found';
+            }
 
-        if ($record->created_at === null) {
-            return back()
-                ->withInput($request->only('email'))
-                ->withErrors(['otp' => 'Kode OTP sudah kedaluwarsa. Silakan kirim ulang OTP.']);
-        }
+            if ($record->created_at === null) {
+                return 'expired';
+            }
 
-        $createdAt = CarbonImmutable::parse($record->created_at, 'Asia/Jakarta');
+            $createdAt = CarbonImmutable::parse($record->created_at, 'Asia/Jakarta');
 
-        if ($createdAt->addMinutes(self::OTP_TTL_MINUTES)->isBefore(CarbonImmutable::now('Asia/Jakarta'))) {
-            return back()
-                ->withInput($request->only('email'))
-                ->withErrors(['otp' => 'Kode OTP sudah kedaluwarsa. Silakan kirim ulang OTP.']);
-        }
+            if ($createdAt->addMinutes(self::OTP_TTL_MINUTES)->isBefore(CarbonImmutable::now('Asia/Jakarta'))) {
+                return 'expired';
+            }
 
-        if (! Hash::check($validated['otp'], $record->token)) {
-            return back()
-                ->withInput($request->only('email'))
-                ->withErrors(['otp' => 'Kode OTP salah. Periksa kembali kode yang dikirim ke email Anda.']);
-        }
+            if (RateLimiter::tooManyAttempts($attemptKey, self::MAX_OTP_ATTEMPTS)) {
+                DB::table('password_reset_tokens')
+                    ->where('email', $validated['email'])
+                    ->delete();
 
-        $user = User::query()->where('email', $validated['email'])->first();
+                return 'locked';
+            }
 
-        if ($user === null) {
-            return back()
-                ->withInput($request->only('email'))
-                ->withErrors(['email' => 'Akun tidak ditemukan. Silakan minta kode OTP baru.']);
-        }
+            if (! Hash::check($validated['otp'], $record->token)) {
+                RateLimiter::hit($attemptKey, self::OTP_ATTEMPT_DECAY_SECONDS);
 
-        DB::transaction(function () use ($user, $validated): void {
+                if (RateLimiter::tooManyAttempts($attemptKey, self::MAX_OTP_ATTEMPTS)) {
+                    DB::table('password_reset_tokens')
+                        ->where('email', $validated['email'])
+                        ->delete();
+
+                    return 'locked';
+                }
+
+                return 'wrong';
+            }
+
+            $user = User::query()
+                ->where('email', $validated['email'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($user === null) {
+                return 'user_not_found';
+            }
+
             $user->forceFill(['password' => Hash::make($validated['password'])])->save();
 
             DB::table('password_reset_tokens')
                 ->where('email', $validated['email'])
                 ->delete();
+
+            return 'success';
         });
+
+        if (in_array($result, ['locked', 'success'], true)) {
+            RateLimiter::clear($attemptKey);
+        }
+
+        if ($result !== 'success') {
+            $errors = match ($result) {
+                'not_found' => ['otp' => 'Kode OTP tidak ditemukan. Silakan kirim ulang OTP.'],
+                'expired' => ['otp' => 'Kode OTP sudah kedaluwarsa. Silakan kirim ulang OTP.'],
+                'wrong' => ['otp' => 'Kode OTP salah. Periksa kembali kode yang dikirim ke email Anda.'],
+                'locked' => ['otp' => 'Terlalu banyak percobaan OTP yang salah. Kode OTP telah dibatalkan, silakan minta kode baru.'],
+                default => ['email' => 'Akun tidak ditemukan. Silakan minta kode OTP baru.'],
+            };
+
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors($errors);
+        }
 
         $request->session()->forget('password_reset_email');
 
         return redirect()
             ->route('login')
             ->with('status', 'Password berhasil diperbarui. Silakan masuk dengan password baru Anda.');
+    }
+
+    private function otpAttemptKey(string $email): string
+    {
+        return 'password-reset-otp-attempts:'.sha1(strtolower(trim($email)));
     }
 }

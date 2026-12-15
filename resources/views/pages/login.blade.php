@@ -5,7 +5,7 @@
 @section('content')
 <div class="min-h-screen flex bg-[#F6F5F0]"
      x-data="{
-         email: '{{ old('email', '') }}',
+         email: @js(old('email', '')),
          password: '',
          showPassword: false,
          loading: false
@@ -40,12 +40,21 @@
                 </div>
             @endif
 
+            @if($errors->any())
+                <div class="bg-[#FDECEC] border border-[#F2BCBC] rounded-[3px] p-3 mb-4 text-[#A82828] text-sm space-y-1">
+                    @foreach($errors->all() as $err)
+                        <p>{{ $err }}</p>
+                    @endforeach
+                </div>
+            @endif
+
 
             <form method="POST" action="{{ route('login.post') }}" @submit="loading = true" class="space-y-4">
                 @csrf
                 <div>
                     <label class="block text-[#101D16] mb-1.5 text-sm" style="font-weight: 600;">Email</label>
-                    <input type="email" name="email" x-model="email" placeholder="nama@email.com" required
+                    <input type="email" name="email" x-model="email" placeholder="nama@gmail.com"
+                           pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.com" title="Login wajib menggunakan alamat email @gmail.com." required
                            class="w-full px-3.5 py-2.5 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] focus:outline-none focus:border-[#113D25] focus:bg-white transition-colors text-sm" />
                 </div>
                 <div>
