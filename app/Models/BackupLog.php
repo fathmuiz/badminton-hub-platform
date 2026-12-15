@@ -58,8 +58,8 @@ class BackupLog extends Model
     public function toFrontendArray(): array
     {
         $createdAt = $this->created_at
-            ? $this->created_at->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y, H:i') . ' WIB'
-            : now('Asia/Jakarta')->locale('id')->translatedFormat('d M Y, H:i') . ' WIB';
+            ? $this->created_at->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y, H:i').' WIB'
+            : now('Asia/Jakarta')->locale('id')->translatedFormat('d M Y, H:i').' WIB';
 
         return [
             'id' => $this->id,

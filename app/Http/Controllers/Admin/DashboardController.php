@@ -8,20 +8,24 @@ use App\Http\Controllers\Concerns\SharesGorViewData;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Services\BookingAnalyticsService;
+use App\Services\BookingService;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
     use SharesGorViewData;
 
-    public function index(BookingAnalyticsService $analyticsService): View
+    public function index(BookingAnalyticsService $analyticsService, BookingService $bookingService): View
     {
+        $bookingService->expirePaymentHolds();
+        $bookingService->syncCompletedBookings();
+
         $data = $this->baseViewData();
 
         $currentHour = now('Asia/Jakarta')->hour;
         $data['currentHour'] = $currentHour;
         $data['todayScheduleBookings'] = Booking::query()
-            ->where('date', $data['todayDate'])
+            ->whereDate('date', $data['todayDate'])
             ->where('status', BookingStatus::Dikonfirmasi->value)
             ->where('payment_status', PaymentStatus::Lunas->value)
             ->where('end_hour', '>', $currentHour)

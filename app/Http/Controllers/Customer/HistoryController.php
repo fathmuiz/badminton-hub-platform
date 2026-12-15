@@ -40,6 +40,7 @@ class HistoryController extends Controller
     public function show(Request $request, int $bookingId, BookingService $bookingService): View
     {
         $bookingService->expirePaymentHolds();
+        $bookingService->syncCompletedBookings();
 
         $data = $this->baseViewData();
         $booking = Booking::query()

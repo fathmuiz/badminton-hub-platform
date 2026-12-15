@@ -17,6 +17,7 @@ class BookingController extends Controller
 
     public function index(BookingService $bookingService): View
     {
+        $bookingService->expirePaymentHolds();
         $bookingService->syncCompletedBookings();
 
         $data = $this->baseViewData();
@@ -63,7 +64,6 @@ class BookingController extends Controller
             'pendingCount' => Booking::query()->where('status', BookingStatus::MenungguVerifikasi->value)->count(),
         ]);
     }
-
 
     public function complete(Booking $booking, BookingService $bookingService): JsonResponse
     {

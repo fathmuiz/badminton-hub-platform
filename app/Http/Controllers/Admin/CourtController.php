@@ -34,7 +34,7 @@ class CourtController extends Controller
         }
 
         $validated = $request->validate([
-            'name' => ['required', 'string', Rule::in(Court::ALLOWED_NAMES), 'unique:courts,name'],
+            'name' => ['required', 'string', Rule::in(Court::ALLOWED_NAMES), Rule::unique('courts', 'name')->whereNull('deleted_at')],
             'price_per_hour' => ['required', 'integer', Rule::in([Court::PRICE_PER_HOUR])],
             'description' => ['nullable', 'string', 'max:1000'],
             'image' => ['nullable', 'string', 'max:500'],
@@ -62,7 +62,7 @@ class CourtController extends Controller
         }
 
         $validated = $request->validate([
-            'name' => ['required', 'string', Rule::in(Court::ALLOWED_NAMES), Rule::unique('courts', 'name')->ignore($court->id)],
+            'name' => ['required', 'string', Rule::in(Court::ALLOWED_NAMES), Rule::unique('courts', 'name')->ignore($court->id)->whereNull('deleted_at')],
             'price_per_hour' => ['required', 'integer', Rule::in([Court::PRICE_PER_HOUR])],
             'description' => ['nullable', 'string', 'max:1000'],
             'image' => ['nullable', 'string', 'max:500'],

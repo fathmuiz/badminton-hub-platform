@@ -19,6 +19,7 @@ class ScheduleController extends Controller
 
     public function index(BookingService $bookingService): View
     {
+        $bookingService->expirePaymentHolds();
         $bookingService->syncCompletedBookings();
 
         $data = $this->baseViewData();
@@ -35,6 +36,7 @@ class ScheduleController extends Controller
             ->get()
             ->map(fn (Booking $b): array => $b->toFrontendArray())
             ->all();
+
         return view('pages.admin.schedule', $data);
     }
 

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Customer;
 
-
 use App\Http\Controllers\Concerns\SharesGorViewData;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
@@ -21,6 +20,7 @@ class BookingController extends Controller
 
     public function index(BookingService $bookingService): View
     {
+        $bookingService->expirePaymentHolds();
         $bookingService->syncCompletedBookings();
 
         $data = $this->baseViewData();
@@ -48,7 +48,7 @@ class BookingController extends Controller
 
         $validated = $request->validate([
             'court_id' => ['required', 'integer', Rule::exists('courts', 'id')->where('is_active', true)->whereIn('name', Court::ALLOWED_NAMES)],
-            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:' . $todayJakarta],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$todayJakarta],
             'start_hour' => ['required', 'integer', 'min:'.GorService::OPENING_HOUR, 'max:'.GorService::LAST_START_HOUR],
             'end_hour' => ['required', 'integer', 'min:'.(GorService::OPENING_HOUR + 1), 'max:'.GorService::CLOSING_HOUR, 'gt:start_hour'],
         ], [

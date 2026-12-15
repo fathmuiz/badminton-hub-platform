@@ -29,7 +29,7 @@ class BackupService
         $content = json_encode([
             'checksum' => hash('sha256', $payloadJson),
             'payload' => $payload,
-        ], self::JSON_FLAGS) . "\n";
+        ], self::JSON_FLAGS)."\n";
 
         $filename = $this->uniqueFilename($now);
         $relativePath = "backups/{$filename}";
@@ -354,12 +354,12 @@ class BackupService
 
     private function uniqueFilename(Carbon $now): string
     {
-        $base = 'backup_gor_lebah_' . $now->format('Y-m-d_H-i-s');
-        $filename = $base . '.json';
+        $base = 'backup_gor_lebah_'.$now->format('Y-m-d_H-i-s');
+        $filename = $base.'.json';
         $suffix = 1;
 
         while (Storage::disk('local')->exists("backups/{$filename}")) {
-            $filename = $base . '_' . str_pad((string) $suffix, 2, '0', STR_PAD_LEFT) . '.json';
+            $filename = $base.'_'.str_pad((string) $suffix, 2, '0', STR_PAD_LEFT).'.json';
             $suffix++;
         }
 
@@ -369,8 +369,8 @@ class BackupService
     private function formatSize(int $sizeBytes): string
     {
         return $sizeBytes >= 1024
-            ? max(1, (int) round($sizeBytes / 1024)) . ' KB'
-            : $sizeBytes . ' B';
+            ? max(1, (int) round($sizeBytes / 1024)).' KB'
+            : $sizeBytes.' B';
     }
 
     private function isBinaryType(string $type): bool

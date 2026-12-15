@@ -118,7 +118,7 @@ class ReportController extends Controller
         return view('pages.print.report', [
             'gor' => $gor,
             'periodLabel' => $periodLabel,
-            'generatedAt' => Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('d F Y, H:i') . ' WIB',
+            'generatedAt' => Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('d F Y, H:i').' WIB',
             'totalPaidRevenue' => array_sum(array_column($transactions, 'amount')),
             'transactionCount' => count($transactions),
             'transactions' => $transactions,
@@ -174,7 +174,7 @@ class ReportController extends Controller
         }
 
         if ($validated['mode'] === 'monthly') {
-            $start = Carbon::createFromFormat('!Y-m-d', $validated['month'] . '-01', $timezone);
+            $start = Carbon::createFromFormat('!Y-m-d', $validated['month'].'-01', $timezone);
             $end = $start->copy()->endOfMonth()->endOfDay();
             $label = $start->locale('id')->translatedFormat('F Y');
 
@@ -190,7 +190,7 @@ class ReportController extends Controller
             ]);
         }
 
-        $label = $start->locale('id')->translatedFormat('d F Y') . ' – ' . $end->locale('id')->translatedFormat('d F Y');
+        $label = $start->locale('id')->translatedFormat('d F Y').' – '.$end->locale('id')->translatedFormat('d F Y');
 
         return [$start, $end, $label];
     }
