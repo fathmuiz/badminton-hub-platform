@@ -6,7 +6,6 @@
 @php
     $activeCourts = collect($courts)->where('isActive', true)->values()->all();
     $bookingsJson = collect($bookings)
-        ->where('status', '!=', 'dibatalkan')
         ->map(fn($b) => [
             'courtId' => $b['courtId'],
             'date' => $b['date'],
@@ -21,24 +20,69 @@
         courts: @js($activeCourts),
         bookings: @js($bookingsJson),
         timeSlots: @js($timeSlots),
-        today: '{{ $todayDate }}'
+        today: '{{ $todayDate }}',
+        currentHour: {{ $currentHour }}
     })">
     <p class="text-[#B8861E] text-xs uppercase tracking-[0.18em] mb-1" style="font-weight: 700;">Reservasi Lapangan</p>
     <h1 class="text-[#101D16] mb-1.5 tracking-tight" style="font-weight: 800; font-size: 1.75rem;">Pilih Jadwal &amp; Lapangan</h1>
     <p class="text-[#526158] text-sm mb-8">Pilih lapangan, tanggal, serta slot waktu berurutan yang tersedia (07.00 – 22.00 WIB).</p>
 
+    @if($errors->any())
+        <div class="bg-[#FDECEC] border border-[#F2BCBC] rounded-[3px] p-4 mb-6 text-[#A82828] text-sm space-y-1">
+            @foreach($errors->all() as $err)
+                <p>{{ $err }}</p>
+            @endforeach
+        </div>
+    @endif
+
     {{-- Court selector --}}
-    <div class="mb-6">
-        <label class="block text-[#101D16] mb-2.5 text-xs uppercase tracking-wider" style="font-weight: 700;">Pilih Lapangan</label>
-        <div class="flex flex-wrap gap-2">
+    <div class="mb-8">
+        <div class="flex flex-wrap items-end justify-between gap-2 mb-3">
+            <div>
+                <label class="block text-[#101D16] text-xs uppercase tracking-wider" style="font-weight: 700;">Pilih Lapangan</label>
+                <p class="text-[#718077] text-xs mt-1">Ketersediaan menyesuaikan tanggal yang dipilih.</p>
+            </div>
+            <span class="text-[#718077] text-xs">{{ count($activeCourts) }} lapangan aktif</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <template x-for="c in courts" :key="c.id">
                 <button type="button" @click="selectCourt(c.id)"
-                        :class="selectedCourtId === c.id ? 'border-[#0B2B1A] bg-[#0B2B1A] text-[#F6EBD0]' : 'border-[#CFD6CE] bg-white text-[#101D16] hover:border-[#113D25]'"
-                        class="flex items-center gap-3 px-4 py-2.5 rounded-[3px] border transition-colors text-sm">
-                    <span style="font-weight: 700;" x-text="c.name"></span>
-                    <span class="text-xs tabular-nums"
-                          :class="selectedCourtId === c.id ? 'text-[#E8BC52]' : 'text-[#526158]'"
-                          x-text="window.formatRupiah(c.pricePerHour) + '/jam'"></span>
+                        :aria-pressed="selectedCourtId === c.id"
+                        :class="selectedCourtId === c.id ? courtSelectedClass(c) : 'border-[#DCE1DB] hover:border-[#AAB7AE] hover:-translate-y-0.5'"
+                        class="group w-full overflow-hidden rounded-xl border-2 bg-white text-left shadow-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9A736] focus-visible:ring-offset-2">
+                    <div class="relative aspect-video overflow-hidden rounded-t-[10px] bg-[#10221A]">
+                        <img :src="c.image" :alt="'Ilustrasi ' + c.name"
+                             x-on:error="$event.target.onerror = null; $event.target.src = c.fallbackImage"
+                             class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <div class="absolute inset-0 bg-linear-to-t from-black/65 via-black/5 to-black/15"></div>
+
+                        <div class="absolute right-3 top-3 rounded-full border px-2.5 py-1 text-[10px] uppercase tracking-wide backdrop-blur-sm"
+                             :class="availabilityBadgeClass(c.id)" style="font-weight: 700;"
+                             x-text="availabilityLabel(c.id)"></div>
+                        <div class="absolute bottom-3 left-3 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-white/90" style="font-weight: 700;">
+                            <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                            <span>Karpet vinyl · Indoor</span>
+                        </div>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex min-h-7 items-start justify-between gap-2">
+                            <h2 class="text-[#101D16] text-base leading-tight" style="font-weight: 800;" x-text="c.name"></h2>
+                            <span x-show="selectedCourtId === c.id" x-cloak
+                                  class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] uppercase tracking-wide text-white"
+                                  :class="courtSelectedBadgeClass(c)" style="font-weight: 800;">
+                                <svg viewBox="0 0 20 20" fill="none" class="h-3.5 w-3.5" aria-hidden="true">
+                                    <path d="m4 10 4 4 8-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                Dipilih
+                            </span>
+                        </div>
+                        <p class="mt-2 min-h-10 text-xs leading-relaxed text-[#647168] line-clamp-2" x-text="shortDescription(c)"></p>
+                        <div class="mt-4 flex items-end justify-between border-t border-[#EEF1EC] pt-3">
+                            <span class="text-[10px] uppercase tracking-wider text-[#718077]" style="font-weight: 700;">Tarif sewa</span>
+                            <span class="text-[#0B2B1A] text-sm tabular-nums" style="font-weight: 800;"
+                                  x-text="window.formatRupiah(c.pricePerHour) + ' / jam'"></span>
+                        </div>
+                    </div>
                 </button>
             </template>
         </div>
@@ -70,7 +114,8 @@
         @foreach([
             ['color' => 'bg-[#E7F3EC] border border-[#16803C]', 'label' => 'Tersedia'],
             ['color' => 'bg-[#0B2B1A] border border-[#D9A736]', 'label' => 'Dipilih'],
-            ['color' => 'bg-[#E4E7E1] border border-[#CFD6CE]', 'label' => 'Terisi'],
+            ['color' => 'bg-[#FDECEC] border border-[#E4AAAA]', 'label' => 'Sudah Dipesan'],
+            ['color' => 'bg-[#ECEEEB] border border-[#CFD6CE]', 'label' => 'Jam Sudah Lewat'],
         ] as $l)
             <div class="flex items-center gap-2 text-xs uppercase tracking-wider" style="font-weight: 600;">
                 <div class="w-3.5 h-3.5 rounded-[2px] {{ $l['color'] }}"></div>
@@ -93,15 +138,19 @@
             <template x-for="hour in timeSlots" :key="hour">
                 <button type="button"
                         @click="toggleSlot(hour)"
-                        :disabled="isBooked(hour)"
+                        :disabled="!currentCourt() || isBooked(hour) || isPassed(hour)"
                         :class="isBooked(hour)
-                            ? 'bg-[#ECEEEB] border-[#DCE1DB] text-[#9AA69F] cursor-not-allowed line-through'
-                            : (selectedSlots.includes(hour)
-                                ? 'bg-[#0B2B1A] border-[#D9A736] text-[#E8BC52]'
-                                : 'bg-[#F2F8F4] text-[#114A2B] border-[#B4D8C1] hover:bg-[#113D25] hover:text-white hover:border-[#113D25]')"
+                            ? 'bg-[#FDECEC] border-[#E4AAAA] text-[#A82828] cursor-not-allowed'
+                            : (isPassed(hour)
+                                ? 'bg-[#ECEEEB] border-[#CFD6CE] text-[#9AA69F] cursor-not-allowed'
+                                : (selectedSlots.includes(hour)
+                                    ? 'bg-[#0B2B1A] border-[#D9A736] text-[#E8BC52]'
+                                    : 'bg-[#F2F8F4] text-[#114A2B] border-[#B4D8C1] hover:bg-[#113D25] hover:text-white hover:border-[#113D25]'))"
                         class="py-3 rounded-[3px] text-sm tabular-nums transition-colors border"
-                        style="font-weight: 700;"
-                        x-text="window.formatHour(hour)">
+                        style="font-weight: 700;">
+                    <span class="block" x-text="window.formatHour(hour)"></span>
+                    <span x-show="isBooked(hour)" x-cloak class="block mt-1 text-[9px] uppercase tracking-wide">Sudah dipesan</span>
+                    <span x-show="isPassed(hour) && !isBooked(hour)" x-cloak class="block mt-1 text-[9px] uppercase tracking-wide">Jam sudah lewat</span>
                 </button>
             </template>
         </div>
@@ -137,10 +186,7 @@
                 <span style="font-weight: 700;" class="text-[#101D16]">Total Pembayaran</span>
                 <span class="tabular-nums text-[#0B2B1A]" style="font-weight: 800; font-size: 1.2rem;" x-text="window.formatRupiah(totalPrice())"></span>
             </div>
-            <div class="flex justify-between items-baseline text-xs text-[#526158]">
-                <span>Opsi DP 50% (tersedia di langkah berikutnya)</span>
-                <span class="tabular-nums font-semibold text-[#9A6E12]" x-text="window.formatRupiah(Math.round(totalPrice() * 0.5))"></span>
-            </div>
+
         </div>
 
         <form method="POST" action="{{ route('customer.booking.store') }}">
@@ -161,15 +207,70 @@
 
 @push('scripts')
 <script>
-function bookingScheduler({ courts, bookings, timeSlots, today }) {
+function bookingScheduler({ courts, bookings, timeSlots, today, currentHour }) {
     return {
         courts,
         bookings,
         timeSlots,
         today,
+        currentHour,
         selectedCourtId: courts[0]?.id || '',
         selectedDate: today,
         selectedSlots: [],
+
+        courtSelectedClass(court) {
+            return {
+                merah: 'border-red-600 ring-4 ring-red-500/20 shadow-md shadow-red-950/10',
+                hijau: 'border-green-700 ring-4 ring-green-600/20 shadow-md shadow-green-950/10',
+                biru: 'border-blue-600 ring-4 ring-blue-500/20 shadow-md shadow-blue-950/10',
+            }[court.color] || 'border-[#0B2B1A] ring-4 ring-[#0B2B1A]/15 shadow-md';
+        },
+
+        courtSelectedBadgeClass(court) {
+            return {
+                merah: 'bg-red-600',
+                hijau: 'bg-green-700',
+                biru: 'bg-blue-600',
+            }[court.color] || 'bg-[#0B2B1A]';
+        },
+
+
+        courtColorLabel(court) {
+            return {
+                merah: 'Lapangan Merah',
+                hijau: 'Lapangan Hijau',
+                biru: 'Lapangan Biru',
+            }[court.color] || court.name;
+        },
+
+        shortDescription(court) {
+            return court.description || `Karpet vinyl ${this.courtColorLabel(court).replace('Lapangan ', '').toLowerCase()} untuk permainan indoor.`;
+        },
+
+        availabilityBadgeClass(courtId) {
+            return this.availableSlotsFor(courtId) > 0
+                ? 'border-emerald-200/80 bg-emerald-50/95 text-emerald-800'
+                : 'border-red-200/80 bg-red-50/95 text-red-800';
+        },
+
+        availabilityLabel(courtId) {
+            const availableSlots = this.availableSlotsFor(courtId);
+            return availableSlots > 0 ? `Tersedia · ${availableSlots} slot` : 'Penuh';
+        },
+
+        availableSlotsFor(courtId) {
+            return this.timeSlots.filter(hour => {
+                const isLocked = this.bookings.some(booking =>
+                    booking.courtId === courtId
+                    && booking.date === this.selectedDate
+                    && hour >= booking.startHour
+                    && hour < booking.endHour
+                );
+                const isPast = this.selectedDate === this.today && hour <= this.currentHour;
+
+                return !isLocked && !isPast;
+            }).length;
+        },
 
         currentCourt() {
             return this.courts.find(c => c.id === this.selectedCourtId) || null;
@@ -193,11 +294,15 @@ function bookingScheduler({ courts, bookings, timeSlots, today }) {
         },
 
         isBooked(hour) {
-            return !this.currentCourt() || this.bookedSlots().includes(hour);
+            return this.bookedSlots().includes(hour);
+        },
+
+        isPassed(hour) {
+            return this.selectedDate === this.today && hour <= this.currentHour;
         },
 
         toggleSlot(hour) {
-            if (this.isBooked(hour)) return;
+            if (!this.currentCourt() || this.isBooked(hour) || this.isPassed(hour)) return;
             if (this.selectedSlots.includes(hour)) {
                 const remaining = this.selectedSlots.filter(h => h !== hour).sort((a, b) => a - b);
                 // Keep contiguous check when removing from middle

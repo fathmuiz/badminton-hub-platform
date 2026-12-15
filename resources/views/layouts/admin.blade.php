@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Panel Admin & Owner — Lebah Badminton')</title>
+    <title>@yield('title', 'Panel Admin — Lebah Badminton')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -21,7 +21,7 @@
         $navItems = [
             ['route' => 'admin.dashboard', 'pattern' => 'admin', 'label' => 'Dashboard', 'icon' => 'layout-dashboard'],
             ['route' => 'admin.courts', 'pattern' => 'admin/courts*', 'label' => 'Data Lapangan', 'icon' => 'building-2'],
-            ['route' => 'admin.schedule', 'pattern' => 'admin/schedule*', 'label' => 'Jadwal', 'icon' => 'calendar'],
+            ['route' => 'admin.schedule', 'pattern' => 'admin/schedule*', 'label' => 'Booking Offline', 'icon' => 'plus'],
             ['route' => 'admin.bookings', 'pattern' => 'admin/bookings*', 'label' => 'Data Booking', 'icon' => 'clipboard-list', 'badge' => true],
             ['route' => 'admin.customers', 'pattern' => 'admin/customers*', 'label' => 'Pelanggan', 'icon' => 'users'],
             ['route' => 'admin.reports', 'pattern' => 'admin/reports*', 'label' => 'Laporan', 'icon' => 'bar-chart-3'],
@@ -31,7 +31,7 @@
         $userName = $currentUser['name'] ?? 'Admin Lebah Badminton';
         $firstName = explode(' ', $userName)[0];
         $initial = strtoupper(substr($userName, 0, 1));
-        $roleLabel = ($currentUser['role'] ?? 'admin') === 'owner' ? 'Owner' : 'Admin';
+        $roleLabel = 'Admin';
     @endphp
 
     <div class="flex h-screen bg-[#F6F5F0] overflow-hidden">
@@ -65,9 +65,9 @@
                 @endforeach
             </nav>
             <div class="p-3 border-t border-white/10 space-y-1">
-                <a href="{{ route('switch.role', 'customer') }}"
+                <a href="{{ route('customer.booking') }}"
                    class="flex items-center gap-3 px-3 py-2 rounded-[3px] text-[#E8BC52] hover:bg-white/5 w-full transition-colors text-xs uppercase tracking-wider" style="font-weight: 700;">
-                    <x-icon name="arrow-left" class="w-4 h-4" /><span>Mode Pelanggan</span>
+                    <x-icon name="arrow-left" class="w-4 h-4" /><span>Booking Pelanggan</span>
                 </a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
@@ -112,9 +112,9 @@
                     @endforeach
                 </nav>
                 <div class="p-3 border-t border-white/10 space-y-1">
-                    <a href="{{ route('switch.role', 'customer') }}"
+                    <a href="{{ route('customer.booking') }}"
                        class="flex items-center gap-3 px-3 py-2 rounded-[3px] text-[#E8BC52] hover:bg-white/5 w-full transition-colors text-xs uppercase tracking-wider" style="font-weight: 700;">
-                        <x-icon name="arrow-left" class="w-4 h-4" /><span>Mode Pelanggan</span>
+                        <x-icon name="arrow-left" class="w-4 h-4" /><span>Booking Pelanggan</span>
                     </a>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
@@ -142,14 +142,9 @@
                 </div>
 
                 <div class="flex items-center gap-3">
-                    <div class="hidden sm:flex items-center border border-[#DCE1DB] rounded-[3px] overflow-hidden text-[11px]">
-                        <a href="{{ route('switch.role', 'admin') }}"
-                           class="px-2.5 py-1 {{ ($currentUser['role'] ?? 'admin') === 'admin' ? 'bg-[#0B2B1A] text-[#E8BC52]' : 'bg-[#F6F5F0] text-[#526158] hover:text-[#101D16]' }}"
-                           style="font-weight: 700;">Admin</a>
-                        <a href="{{ route('switch.role', 'owner') }}"
-                           class="px-2.5 py-1 {{ ($currentUser['role'] ?? '') === 'owner' ? 'bg-[#0B2B1A] text-[#E8BC52]' : 'bg-[#F6F5F0] text-[#526158] hover:text-[#101D16]' }}"
-                           style="font-weight: 700;">Owner</a>
-                    </div>
+                    <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-[3px] bg-[#0B2B1A] text-[#E8BC52] text-[11px] uppercase tracking-wider" style="font-weight: 700;">
+                        {{ $roleLabel }}
+                    </span>
                     <a href="{{ route('admin.bookings') }}" class="p-2 rounded-[3px] hover:bg-[#F6F5F0] relative" title="Verifikasi Pembayaran">
                         <x-icon name="bell" class="w-5 h-5 text-[#526158]" />
                         <span x-show="pendingCount > 0" class="absolute top-1.5 right-1.5 w-2 h-2 bg-[#D9A736] rounded-[1px]"></span>

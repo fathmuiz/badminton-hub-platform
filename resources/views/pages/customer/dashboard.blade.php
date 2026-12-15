@@ -11,7 +11,7 @@
 
     $nextBooking = $myCollection->first(fn($b) => $b['status'] === 'dikonfirmasi' && $b['date'] >= $todayDate);
     $pendingPayment = $myCollection->first(fn($b) => $b['status'] === 'menunggu_pembayaran');
-    $dpBalanceBooking = $myCollection->first(fn($b) => ($b['paymentStatus'] ?? '') === 'dp' && $b['status'] === 'dikonfirmasi' && ($b['remainingAmount'] ?? 0) > 0);
+
     $firstName = explode(' ', $currentUser['name'] ?? 'Andi')[0];
 @endphp
 
@@ -21,7 +21,7 @@
         <h1 class="text-[#101D16] tracking-tight" style="font-weight: 800; font-size: 1.75rem;">
             Halo, {{ $firstName }}
         </h1>
-        <p class="text-[#526158] text-sm mt-1">Pantau jadwal aktif, status DP/pelunasan, dan pesan lapangan dengan cepat.</p>
+        <p class="text-[#526158] text-sm mt-1">Pantau jadwal aktif, status pembayaran, dan pesan lapangan dengan cepat.</p>
     </div>
 
     {{-- Alert: Tagihan Belum Bayar --}}
@@ -34,7 +34,7 @@
                 <div>
                     <p class="text-[#0B2B1A] text-sm" style="font-weight: 700;">Tagihan Belum Dibayar ({{ $pendingPayment['code'] }})</p>
                     <p class="text-[#7A5912] text-xs tabular-nums">
-                        {{ $pendingPayment['courtName'] }} • {{ \App\Services\DummyDataService::formatDateIndo($pendingPayment['date']) }} • Total {{ \App\Services\DummyDataService::formatCurrency($pendingPayment['totalPrice']) }}
+                        {{ $pendingPayment['courtName'] }} • {{ \App\Services\GorService::formatDateIndo($pendingPayment['date']) }} • Total {{ \App\Services\GorService::formatCurrency($pendingPayment['totalPrice']) }}
                     </p>
                 </div>
             </div>
@@ -46,27 +46,6 @@
         </div>
     @endif
 
-    {{-- Alert: Sisa Pelunasan DP --}}
-    @if($dpBalanceBooking)
-        <div class="bg-white border border-[#DCE1DB] border-l-4 border-l-[#113D25] rounded-[3px] p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-[#EEF1EC] border border-[#DCE1DB] rounded-[2px] flex items-center justify-center flex-shrink-0">
-                    <x-icon name="credit-card" class="w-4 h-4 text-[#113D25]" />
-                </div>
-                <div>
-                    <p class="text-[#101D16] text-sm" style="font-weight: 700;">Info Pelunasan DP ({{ $dpBalanceBooking['code'] }})</p>
-                    <p class="text-[#526158] text-xs tabular-nums">
-                        Sudah dibayar DP {{ \App\Services\DummyDataService::formatCurrency($dpBalanceBooking['paidAmount']) }} • Sisa pelunasan di lokasi: <strong class="text-[#9A6E12]">{{ \App\Services\DummyDataService::formatCurrency($dpBalanceBooking['remainingAmount']) }}</strong>
-                    </p>
-                </div>
-            </div>
-            <a href="{{ route('customer.history.detail', $dpBalanceBooking['id']) }}"
-               class="px-4 py-2 border border-[#CFD6CE] text-[#101D16] rounded-[3px] text-xs uppercase tracking-wider hover:border-[#113D25] transition-colors flex-shrink-0 text-center"
-               style="font-weight: 700;">
-                Lihat Rincian
-            </a>
-        </div>
-    @endif
 
     {{-- Next booking --}}
     @if($nextBooking)
@@ -79,11 +58,11 @@
             <div class="mt-3 flex flex-wrap gap-x-6 gap-y-1.5">
                 <div class="flex items-center gap-2 text-[#DCE5DF] text-sm">
                     <x-icon name="calendar" class="w-4 h-4 text-[#D9A736]" />
-                    {{ \App\Services\DummyDataService::formatDateIndo($nextBooking['date']) }}
+                    {{ \App\Services\GorService::formatDateIndo($nextBooking['date']) }}
                 </div>
                 <div class="flex items-center gap-2 text-[#DCE5DF] text-sm tabular-nums">
                     <x-icon name="clock" class="w-4 h-4 text-[#D9A736]" />
-                    {{ \App\Services\DummyDataService::formatTime($nextBooking['startHour']) }} – {{ \App\Services\DummyDataService::formatTime($nextBooking['endHour']) }} WIB
+                    {{ \App\Services\GorService::formatTime($nextBooking['startHour']) }} – {{ \App\Services\GorService::formatTime($nextBooking['endHour']) }} WIB
                 </div>
             </div>
             <div class="mt-4 flex flex-wrap items-center gap-2">
@@ -123,7 +102,7 @@
             </div>
             <div>
                 <p style="font-weight: 800;" class="uppercase tracking-wide text-sm">Booking Lapangan Baru</p>
-                <p class="text-[#3E2D07] text-xs mt-0.5">Pilih lapangan, slot jam 07.00–22.00 WIB, dan pilih bayar DP 50% atau Lunas.</p>
+                <p class="text-[#3E2D07] text-xs mt-0.5">Pilih lapangan dan slot jam 07.00–22.00 WIB, lalu bayar penuh sesuai total harga sewa.</p>
             </div>
         </div>
         <x-icon name="chevron-right" class="w-5 h-5" />
@@ -155,7 +134,7 @@
                             <div>
                                 <p style="font-weight: 700;" class="text-[#101D16] text-sm">{{ $booking['courtName'] }} <span class="font-mono text-xs font-normal text-[#526158]">• {{ $booking['code'] }}</span></p>
                                 <p class="text-[#526158] text-xs tabular-nums">
-                                    {{ \App\Services\DummyDataService::formatDateIndo($booking['date']) }} • {{ \App\Services\DummyDataService::formatTime($booking['startHour']) }}–{{ \App\Services\DummyDataService::formatTime($booking['endHour']) }} WIB
+                                    {{ \App\Services\GorService::formatDateIndo($booking['date']) }} • {{ \App\Services\GorService::formatTime($booking['startHour']) }}–{{ \App\Services\GorService::formatTime($booking['endHour']) }} WIB
                                 </p>
                             </div>
                         </div>

@@ -16,6 +16,11 @@
         </button>
     </div>
 
+    <div x-show="toastMessage" x-cloak class="bg-[#E7F3EC] border border-[#B4D8C1] rounded-[3px] p-3.5 mb-5 text-[#114A2B] text-sm flex items-center gap-2">
+        <x-icon name="check-circle" class="w-4 h-4 flex-shrink-0" />
+        <span x-text="toastMessage"></span>
+    </div>
+
     <div class="bg-white border border-[#DCE1DB] rounded-[3px] overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full">
@@ -41,7 +46,7 @@
                             <td class="px-5 py-4 text-sm text-[#0B2B1A] tabular-nums" style="font-weight: 700;" x-text="window.formatRupiah(c.pricePerHour)"></td>
                             <td class="px-5 py-4">
                                 <div class="flex items-center gap-2">
-                                    <button type="button" @click="c.isActive = !c.isActive"
+                                    <button type="button" @click="toggleCourt(c)"
                                             :class="c.isActive ? 'bg-[#113D25]' : 'bg-[#CBD2C9]'"
                                             class="relative inline-flex h-5 w-10 items-center rounded-[2px] transition-colors">
                                         <span :class="c.isActive ? 'translate-x-5' : 'translate-x-0.5'"
@@ -83,27 +88,33 @@
             <form @submit.prevent="saveCourt()" class="space-y-4">
                 <div>
                     <label class="block text-[#101D16] mb-1.5 text-sm" style="font-weight: 600;">Nama Lapangan</label>
-                    <input type="text" x-model="form.name" required placeholder="Contoh: Lapangan D"
-                           class="w-full px-3.5 py-2.5 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] focus:outline-none focus:border-[#113D25] focus:bg-white text-sm" />
+                    <select x-model="form.name" required
+                            class="w-full px-3.5 py-2.5 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] focus:outline-none focus:border-[#113D25] focus:bg-white text-sm">
+                        <option value="">Pilih lapangan</option>
+                        <option value="Lapangan Merah">Lapangan Merah</option>
+                        <option value="Lapangan Hijau">Lapangan Hijau</option>
+                        <option value="Lapangan Biru">Lapangan Biru</option>
+                    </select>
                 </div>
                 <div>
-                    <label class="block text-[#101D16] mb-1.5 text-sm" style="font-weight: 600;">Harga per Jam (Rp)</label>
-                    <input type="number" x-model.number="form.pricePerHour" required min="10000" step="5000"
-                           class="w-full px-3.5 py-2.5 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] focus:outline-none focus:border-[#113D25] focus:bg-white text-sm tabular-nums" />
+                    <label class="block text-[#101D16] mb-1.5 text-sm" style="font-weight: 600;">Tarif Tetap per Jam (Rp)</label>
+                    <input type="number" x-model.number="form.pricePerHour" readonly
+                           class="w-full px-3.5 py-2.5 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] text-sm tabular-nums" />
                 </div>
                 <div>
                     <label class="block text-[#101D16] mb-1.5 text-sm" style="font-weight: 600;">Deskripsi</label>
                     <textarea x-model="form.description" rows="3" placeholder="Karpet vinyl standar kompetisi..."
                               class="w-full px-3.5 py-2.5 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] focus:outline-none focus:border-[#113D25] focus:bg-white resize-none text-sm"></textarea>
                 </div>
+                <div x-show="formError" x-cloak class="bg-[#FDECEC] border border-[#F2BCBC] rounded-[3px] p-3 text-xs text-[#A82828]" x-text="formError"></div>
                 <div class="flex gap-2.5 pt-2">
                     <button type="button" @click="showModal = false"
                             class="flex-1 py-2.5 border border-[#CFD6CE] text-[#101D16] rounded-[3px] hover:bg-[#F6F5F0] text-sm" style="font-weight: 600;">
                         Batal
                     </button>
-                    <button type="submit"
-                            class="flex-1 py-2.5 bg-[#0B2B1A] text-[#F6EBD0] rounded-[3px] hover:bg-[#14452B] text-sm" style="font-weight: 700;"
-                            x-text="editingId ? 'Simpan' : 'Tambah'"></button>
+                    <button type="submit" :disabled="saving"
+                            class="flex-1 py-2.5 bg-[#0B2B1A] text-[#F6EBD0] rounded-[3px] hover:bg-[#14452B] text-sm disabled:opacity-60" style="font-weight: 700;"
+                            x-text="saving ? 'Menyimpan...' : (editingId ? 'Simpan' : 'Tambah')"></button>
                 </div>
             </form>
         </div>
@@ -113,7 +124,7 @@
     <div x-show="deleteConfirm !== null" x-cloak class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
         <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-6 max-w-sm w-full" @click.outside="deleteConfirm = null">
             <h3 style="font-weight: 700;" class="text-[#101D16] text-center mb-2">Hapus Lapangan?</h3>
-            <p class="text-[#526158] text-sm text-center mb-5">Data lapangan ini akan dihapus dari daftar (simulasi frontend).</p>
+            <p class="text-[#526158] text-sm text-center mb-5">Data lapangan ini akan dihapus dari daftar aktif. Riwayat booking terdahulu tetap aman tersimpan.</p>
             <div class="flex gap-2.5">
                 <button type="button" @click="deleteConfirm = null" class="flex-1 py-2.5 border border-[#CFD6CE] rounded-[3px] text-[#101D16] text-sm" style="font-weight: 600;">Batal</button>
                 <button type="button" @click="confirmDelete()" class="flex-1 py-2.5 bg-[#A82828] text-white rounded-[3px] hover:bg-[#8E2020] text-sm" style="font-weight: 700;">Hapus</button>
@@ -126,43 +137,105 @@
 @push('scripts')
 <script>
 function adminCourtsManager(initialCourts) {
+    const csrf = document.querySelector('meta[name=csrf-token]').content;
     return {
         courts: initialCourts,
         showModal: false,
         editingId: null,
         deleteConfirm: null,
-        form: { name: '', pricePerHour: 80000, description: '', image: '/images/WhatsApp_Image_2026-12-03_at_16.44.39.jpeg' },
+        saving: false,
+        formError: '',
+        toastMessage: '',
+        form: { name: '', pricePerHour: 55000, description: '', image: '/images/WhatsApp_Image_2026-12-03_at_16.44.39.jpeg' },
+
+        notify(msg) {
+            this.toastMessage = msg;
+            setTimeout(() => { this.toastMessage = ''; }, 3000);
+        },
 
         openAdd() {
             this.editingId = null;
-            this.form = { name: '', pricePerHour: 80000, description: '', image: '/images/WhatsApp_Image_2026-12-03_at_16.44.39.jpeg' };
+            this.formError = '';
+            this.form = { name: '', pricePerHour: 55000, description: '', image: '/images/WhatsApp_Image_2026-12-03_at_16.44.39.jpeg' };
             this.showModal = true;
         },
 
         openEdit(court) {
             this.editingId = court.id;
+            this.formError = '';
             this.form = { name: court.name, pricePerHour: court.pricePerHour, description: court.description, image: court.image };
             this.showModal = true;
         },
 
-        saveCourt() {
-            if (this.editingId) {
-                const idx = this.courts.findIndex(c => c.id === this.editingId);
-                if (idx !== -1) {
-                    this.courts[idx] = { ...this.courts[idx], ...this.form };
-                }
-            } else {
-                this.courts.push({
-                    id: 'court-' + Date.now(),
-                    ...this.form,
-                    isActive: true
+        async toggleCourt(court) {
+            try {
+                const res = await fetch(`/admin/courts/${court.id}/toggle`, {
+                    method: 'PATCH',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }
                 });
-            }
-            this.showModal = false;
+                const data = await res.json();
+                if (res.ok && data.court) {
+                    const idx = this.courts.findIndex(c => c.id === court.id);
+                    if (idx !== -1) this.courts[idx] = data.court;
+                    this.notify(data.message);
+                }
+            } catch (e) {}
         },
 
-        confirmDelete() {
-            this.courts = this.courts.filter(c => c.id !== this.deleteConfirm);
+        async saveCourt() {
+            this.saving = true;
+            this.formError = '';
+            const url = this.editingId ? `/admin/courts/${this.editingId}` : '/admin/courts';
+            const method = this.editingId ? 'PUT' : 'POST';
+            try {
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf
+                    },
+                    body: JSON.stringify({
+                        name: this.form.name,
+                        price_per_hour: Number(this.form.pricePerHour),
+                        description: this.form.description,
+                        image: this.form.image
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    this.formError = Object.values(data.errors || {})[0]?.[0] || data.message || 'Gagal menyimpan data lapangan.';
+                } else {
+                    if (this.editingId) {
+                        const idx = this.courts.findIndex(c => c.id === this.editingId);
+                        if (idx !== -1) this.courts[idx] = data.court;
+                    } else {
+                        this.courts.push(data.court);
+                    }
+                    this.showModal = false;
+                    this.notify(data.message);
+                }
+            } catch (e) {
+                this.formError = 'Terjadi kesalahan koneksi.';
+            } finally {
+                this.saving = false;
+            }
+        },
+
+        async confirmDelete() {
+            const id = this.deleteConfirm;
+            if (!id) return;
+            try {
+                const res = await fetch(`/admin/courts/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    this.courts = this.courts.filter(c => c.id !== id);
+                    this.notify(data.message || 'Lapangan berhasil dihapus.');
+                }
+            } catch (e) {}
             this.deleteConfirm = null;
         }
     };

@@ -3,10 +3,7 @@
 @section('title', 'Hall GOR Badminton Lebah — Booking Lapangan Badminton Ciledug')
 
 @section('content')
-@php
-    $activeCourts = collect($courts)->values();
-    $defaultPrice = $activeCourts->first()['pricePerHour'] ?? 80000;
-@endphp
+
 <div class="min-h-screen bg-[#F6F5F0] text-[#101D16]">
     {{-- Navbar --}}
     <nav class="fixed top-0 inset-x-0 z-50 bg-[#0B2B1A]/95 backdrop-blur-sm border-b border-[#D9A736]/25">
@@ -54,7 +51,7 @@
                         <span class="text-[#E8BC52]">Lebih Mudah &amp; Cepat</span>
                     </h1>
                     <p class="text-[#DCE5DF] mb-10 max-w-xl leading-relaxed" style="font-size: 1.05rem;">
-                        Cek ketersediaan 3 lapangan karpet vinyl secara real-time, pilih jam bermain dari 07.00 hingga 22.00 WIB, dan pilih pembayaran DP 50% atau Lunas tanpa menunggu balas chat.
+                        Cek ketersediaan {{ count($courts) }} lapangan karpet vinyl secara real-time, pilih jam bermain {{ $gor['hours'] }}, dan bayar penuh sesuai total harga sewa tanpa menunggu balas chat.
                     </p>
                     <div class="flex flex-col sm:flex-row gap-3">
                         <a href="{{ route('register') }}"
@@ -78,8 +75,8 @@
                 <div class="grid grid-cols-3 divide-x divide-white/10">
                     @foreach([
                         ['value' => count($courts) . ' Lapangan', 'label' => 'Karpet Vinyl Standar'],
-                        ['value' => '07.00 – 22.00', 'label' => 'Jam Operasional WIB'],
-                        ['value' => '1.200+ Sesi', 'label' => 'Booking Terkonfirmasi'],
+                        ['value' => $gor['hours'], 'label' => 'Jam Operasional'],
+                        ['value' => 'Harga per Jam', 'label' => 'Tercantum untuk Tiap Lapangan'],
                     ] as $s)
                         <div class="py-5 px-3 sm:px-6 first:pl-0">
                             <div class="text-[#E8BC52] tabular-nums" style="font-weight: 800; font-size: clamp(1rem, 2.2vw, 1.35rem);">{{ $s['value'] }}</div>
@@ -106,8 +103,8 @@
             <div class="grid grid-cols-1 md:grid-cols-3 bg-white border border-[#DCE1DB] divide-y md:divide-y-0 md:divide-x divide-[#DCE1DB]">
                 @foreach([
                     ['num' => '01', 'icon' => 'clock', 'title' => 'Jadwal Real-Time', 'desc' => 'Lihat slot kosong dan terisi dari jam 07.00–22.00 WIB secara langsung tanpa perlu tanya manual.'],
-                    ['num' => '02', 'icon' => 'check-circle', 'title' => 'DP 50% atau Lunas', 'desc' => 'Selesai dalam 3 tahap: pilih lapangan dan jam, pilih skema DP 50% atau Lunas 100%, lalu unggah bukti bayar.'],
-                    ['num' => '03', 'icon' => 'shield', 'title' => 'Verifikasi Terjamin', 'desc' => 'Setiap bukti transfer diperiksa langsung oleh staf operasional sehingga jadwal Anda aman tercatat.'],
+                    ['num' => '02', 'icon' => 'check-circle', 'title' => 'Pembayaran Lunas 100%', 'desc' => 'Bayar penuh melalui QRIS atau Tunai Kasir. Bukti foto tidak diperlukan.'],
+                    ['num' => '03', 'icon' => 'shield', 'title' => 'Verifikasi Terjamin', 'desc' => 'Pembayaran QRIS atau Tunai Kasir dikonfirmasi admin/kasir sebelum booking dipastikan.'],
                 ] as $f)
                     <div class="p-8">
                         <div class="flex items-center justify-between mb-6 pb-4 border-b border-[#ECEEEB]">
@@ -130,23 +127,17 @@
                     <p class="text-[#B8861E] text-xs uppercase tracking-[0.18em] mb-2" style="font-weight: 700;">Fasilitas Arena</p>
                     <h2 class="text-[#0B2B1A] tracking-tight" style="font-weight: 800; font-size: 2rem;">Pilihan Lapangan Kami</h2>
                 </div>
-                <div class="inline-flex items-center gap-3 px-4 py-2 bg-[#F6F5F0] border border-[#DCE1DB] rounded-[3px] text-sm">
-                    <span class="text-[#526158]">{{ count($courts) }} Lapangan Reguler</span>
-                    <span class="text-[#DCE1DB]">|</span>
-                    <span class="text-[#0B2B1A] tabular-nums" style="font-weight: 700;">Tarif seragam {{ \App\Services\DummyDataService::formatCurrency($defaultPrice) }}/jam</span>
+                <div class="inline-flex items-center px-4 py-2 bg-[#F6F5F0] border border-[#DCE1DB] rounded-[3px] text-sm">
+                    <span class="text-[#526158]">{{ count($courts) }} Lapangan Aktif</span>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                @foreach($courts as $idx => $court)
+                @foreach($courts as $court)
                     <div class="bg-[#FAFAF8] border border-[#DCE1DB] rounded-[3px] overflow-hidden hover:border-[#113D25] transition-colors flex flex-col">
                         <div class="relative aspect-[16/10] bg-[#0B2B1A]">
                             <img src="{{ asset(ltrim($court['image'], '/')) }}" alt="{{ $court['name'] }}" class="w-full h-full object-cover" />
-                            <div class="absolute top-3 left-3">
-                                <span class="px-2.5 py-1 bg-[#0B2B1A]/90 border border-[#D9A736]/50 text-[#E8BC52] rounded-[2px] text-[11px] uppercase tracking-wider tabular-nums" style="font-weight: 700;">
-                                    0{{ $idx + 1 }}
-                                </span>
-                            </div>
+
                             @if(!$court['isActive'])
                                 <div class="absolute inset-0 bg-[#071D11]/75 flex items-center justify-center">
                                     <span class="text-white text-xs uppercase tracking-wider border border-white/30 px-3 py-1" style="font-weight: 700;">Tidak Tersedia</span>
@@ -160,7 +151,7 @@
                             </div>
                             <div class="flex items-center justify-between pt-4 border-t border-[#E5E9E3]">
                                 <span class="text-[#0B2B1A] tabular-nums" style="font-weight: 800;">
-                                    {{ \App\Services\DummyDataService::formatCurrency($court['pricePerHour']) }}<span class="text-[#526158] text-xs font-normal">/jam</span>
+                                    {{ \App\Services\GorService::formatCurrency($court['pricePerHour']) }}<span class="text-[#526158] text-xs font-normal">/jam</span>
                                 </span>
                                 @if($court['isActive'])
                                     <span class="inline-flex items-center gap-1.5 text-[#114A2B] text-xs uppercase tracking-wide" style="font-weight: 700;">
@@ -179,9 +170,6 @@
                 <a href="{{ route('customer.booking') }}" class="inline-flex items-center gap-2.5 bg-[#0B2B1A] text-[#F6EBD0] px-7 py-3.5 rounded-[3px] hover:bg-[#14452B] transition-colors text-sm uppercase tracking-wide" style="font-weight: 700;">
                     Cek Jadwal &amp; Mulai Booking <x-icon name="arrow-right" class="w-4 h-4 text-[#E8BC52]" />
                 </a>
-                <a href="{{ route('login') }}" class="inline-flex items-center gap-2 bg-[#F6F5F0] border border-[#CFD6CE] text-[#101D16] px-6 py-3.5 rounded-[3px] hover:border-[#113D25] transition-colors text-sm uppercase tracking-wide" style="font-weight: 700;">
-                    Masuk Akun Demo
-                </a>
             </div>
         </div>
     </section>
@@ -195,9 +183,9 @@
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                 @foreach([
-                    ['step' => '01', 'title' => 'Pilih Jadwal', 'desc' => 'Pilih Lapangan A, B, atau C beserta tanggal dan jam bermain yang masih kosong.'],
-                    ['step' => '02', 'title' => 'Bayar DP 50% / Lunas', 'desc' => 'Pilih skema DP (50%) atau Lunas (100%) lalu transfer ke rekening resmi BCA Cabang Ciledug.'],
-                    ['step' => '03', 'title' => 'Upload & Konfirmasi', 'desc' => 'Unggah bukti transfer (JPG/PNG/PDF maks. 2MB) lalu tunggu verifikasi cepat dari admin.'],
+                    ['step' => '01', 'title' => 'Pilih Jadwal', 'desc' => 'Pilih Lapangan Merah, Hijau, atau Biru beserta tanggal dan jam bermain yang masih kosong.'],
+                    ['step' => '02', 'title' => 'Bayar Lunas 100%', 'desc' => 'Bayar penuh melalui QRIS atau Tunai Kasir sesuai total harga sewa.'],
+                    ['step' => '03', 'title' => 'Konfirmasi Pembayaran', 'desc' => 'Admin/kasir mencocokkan transaksi QRIS atau mencatat pembayaran tunai; tidak perlu unggah bukti foto.'],
                 ] as $s)
                     <div class="p-7 bg-[#0F3621] border border-[#D9A736]/25 rounded-[3px]">
                         <div class="inline-flex items-center px-2.5 py-1 border border-[#D9A736]/50 text-[#E8BC52] text-xs uppercase tracking-widest mb-5 tabular-nums" style="font-weight: 800;">

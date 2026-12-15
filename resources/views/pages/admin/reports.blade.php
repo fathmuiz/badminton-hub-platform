@@ -11,6 +11,8 @@
 
 <div x-data="adminReportsPage({
         bookings: @js($bookings),
+        payments: @js($paymentTransactions ?? []),
+        courts: @js($courts ?? []),
         today: '{{ $todayDate }}',
         monthDefault: '{{ $monthDefault }}',
         rangeFromDefault: '{{ $rangeFromDefault }}',
@@ -19,13 +21,13 @@
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
             <h1 style="font-weight: 800; font-size: 1.65rem;" class="text-[#101D16] tracking-tight">Laporan</h1>
-            <p class="text-[#526158] text-sm">Laporan harian, bulanan, serta rincian uang masuk (DP &amp; Pelunasan).</p>
+            <p class="text-[#526158] text-sm">Laporan harian, bulanan, serta rincian uang masuk.</p>
         </div>
         <div class="flex gap-2 no-print">
-            <button type="button" @click="window.print()"
+            <button type="button" @click="openPrintReport()"
                     class="flex items-center gap-2 px-4 py-2 bg-white border border-[#CFD6CE] text-[#101D16] rounded-[3px] hover:border-[#113D25] text-xs uppercase tracking-wider transition-colors"
                     style="font-weight: 700;">
-                <x-icon name="printer" class="w-4 h-4" />Cetak
+                <x-icon name="printer" class="w-4 h-4" />Cetak / PDF
             </button>
             <button type="button" @click="exportCsv()"
                     class="flex items-center gap-2 px-4 py-2 bg-[#0B2B1A] text-[#F6EBD0] rounded-[3px] hover:bg-[#14452B] text-xs uppercase tracking-wider transition-colors"
@@ -102,28 +104,25 @@
     </div>
 
     {{-- Summary KPI --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 bg-white border border-[#DCE1DB] rounded-[3px] divide-x divide-y md:divide-y-0 divide-[#DCE1DB] mb-6">
+    <div class="grid grid-cols-2 md:grid-cols-3 bg-white border border-[#DCE1DB] rounded-[3px] divide-x divide-y md:divide-y-0 divide-[#DCE1DB] mb-6">
         <div class="p-5">
             <p class="tabular-nums" style="font-weight: 800; font-size: 1.5rem; color: #0B2B1A;" x-text="filtered().length"></p>
             <p class="text-[#526158] text-xs uppercase tracking-wider mt-1" style="font-weight: 600;">Total Transaksi</p>
         </div>
         <div class="p-5">
             <p class="tabular-nums" style="font-weight: 800; font-size: 1.15rem; color: #114A2B;" x-text="window.formatRupiah(totalPaidRevenue())"></p>
-            <p class="text-[#526158] text-xs uppercase tracking-wider mt-1" style="font-weight: 600;">Total Uang Masuk (DP &amp; Lunas)</p>
+            <p class="text-[#526158] text-xs uppercase tracking-wider mt-1" style="font-weight: 600;">Total Uang Masuk</p>
         </div>
+
         <div class="p-5">
-            <p class="tabular-nums" style="font-weight: 800; font-size: 1.15rem; color: #9A6E12;" x-text="window.formatRupiah(totalOutstandingDp())"></p>
-            <p class="text-[#526158] text-xs uppercase tracking-wider mt-1" style="font-weight: 600;">Sisa Piutang DP</p>
-        </div>
-        <div class="p-5">
-            <p class="tabular-nums" style="font-weight: 800; font-size: 1.5rem; color: #A82828;" x-text="filtered().filter(b => b.status === 'dibatalkan').length"></p>
+            <p class="tabular-nums" style="font-weight: 800; font-size: 1.5rem; color: #A82828;" x-text="filteredBookings().filter(booking => booking.status === 'dibatalkan').length"></p>
             <p class="text-[#526158] text-xs uppercase tracking-wider mt-1" style="font-weight: 600;">Dibatalkan</p>
         </div>
     </div>
 
     {{-- Chart.js Pendapatan per Lapangan --}}
     <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-6 mb-5">
-        <h3 style="font-weight: 800;" class="text-[#101D16] mb-4 text-xs uppercase tracking-wider">Pendapatan per Lapangan (Uang Masuk: DP &amp; Pelunasan)</h3>
+        <h3 style="font-weight: 800;" class="text-[#101D16] mb-4 text-xs uppercase tracking-wider">Pendapatan per Lapangan (Uang Masuk)</h3>
         <div class="relative h-52">
             <canvas x-ref="courtRevenueChart"></canvas>
         </div>
@@ -140,32 +139,32 @@
             <table class="w-full">
                 <thead class="bg-[#F6F5F0] border-b border-[#DCE1DB]">
                     <tr>
-                        @foreach(['Kode', 'Pelanggan', 'Lapangan', 'Tanggal', 'Jam', 'Total Sewa', 'Uang Masuk', 'Pembayaran', 'Status'] as $h)
+                        @foreach(['Kode Booking', 'Pelanggan', 'Lapangan', 'Uang Diterima', 'Jam Main', 'Tanggal Pembayaran', 'Jenis', 'Channel', 'Status Booking'] as $h)
                             <th class="px-4 py-3 text-left text-[#526158] text-[11px] uppercase tracking-wider" style="font-weight: 700;">{{ $h }}</th>
                         @endforeach
                     </tr>
                 </thead>
                 <tbody>
-                    <template x-for="(b, i) in filtered()" :key="b.id">
+                    <template x-for="(payment, i) in filtered()" :key="payment.id">
                         <tr :class="i % 2 === 0 ? 'bg-white' : 'bg-[#FAFAF8]'" class="border-b border-[#ECEEEB]">
-                            <td class="px-4 py-3 text-xs text-[#526158] font-mono" x-text="b.code"></td>
-                            <td class="px-4 py-3 text-sm text-[#101D16]" style="font-weight: 600;" x-text="b.customerName"></td>
-                            <td class="px-4 py-3 text-sm text-[#526158]" x-text="b.courtName"></td>
-                            <td class="px-4 py-3 text-sm text-[#526158] tabular-nums" x-text="b.date"></td>
-                            <td class="px-4 py-3 text-sm text-[#526158] tabular-nums" x-text="window.formatHour(b.startHour) + '–' + window.formatHour(b.endHour)"></td>
-                            <td class="px-4 py-3 text-sm text-[#526158] tabular-nums" x-text="window.formatRupiah(b.totalPrice)"></td>
-                            <td class="px-4 py-3 text-sm text-[#0B2B1A] tabular-nums" style="font-weight: 700;" x-text="window.formatRupiah(b.paidAmount || 0)"></td>
+                            <td class="px-4 py-3 text-xs text-[#526158] font-mono" x-text="payment.bookingCode"></td>
+                            <td class="px-4 py-3 text-sm text-[#101D16]" style="font-weight: 600;" x-text="payment.customerName"></td>
+                            <td class="px-4 py-3 text-sm text-[#526158]" x-text="payment.courtName"></td>
+                            <td class="px-4 py-3 text-sm text-[#0B2B1A] tabular-nums" style="font-weight: 700;" x-text="window.formatRupiah(payment.amount)"></td>
+                            <td class="px-4 py-3 text-sm text-[#526158] tabular-nums" x-text="window.formatHour(payment.startHour) + '–' + window.formatHour(payment.endHour)"></td>
+                            <td class="px-4 py-3 text-sm text-[#526158] tabular-nums" x-text="payment.paidAt"></td>
                             <td class="px-4 py-3">
-                                <span :class="paymentBadgeClass(b.paymentStatus)"
+                                <span :class="paymentBadgeClass(payment.purpose)"
                                       class="inline-flex items-center px-2 py-0.5 rounded-[2px] text-[11px] uppercase border whitespace-nowrap"
                                       style="font-weight: 700;"
-                                      x-text="paymentLabel(b.paymentStatus)"></span>
+                                      x-text="paymentLabel(payment.purpose)"></span>
                             </td>
+                            <td class="px-4 py-3 text-sm text-[#526158]" x-text="channelLabel(payment.channel)"></td>
                             <td class="px-4 py-3">
-                                <span :class="bookingBadgeClass(b.status)"
+                                <span :class="bookingBadgeClass(payment.bookingStatus)"
                                       class="inline-flex items-center px-2 py-0.5 rounded-[2px] text-[11px] uppercase border whitespace-nowrap"
                                       style="font-weight: 700;"
-                                      x-text="bookingLabel(b.status)"></span>
+                                      x-text="bookingLabel(payment.bookingStatus)"></span>
                             </td>
                         </tr>
                     </template>
@@ -176,7 +175,7 @@
             </table>
         </div>
         <div x-show="filtered().length > 0" class="p-4 bg-[#0B2B1A] text-[#F6EBD0] flex flex-wrap justify-between items-center gap-2">
-            <span style="font-weight: 600;" class="text-sm">Total Uang Masuk (Dikonfirmasi &amp; Selesai — termasuk DP &amp; Pelunasan)</span>
+            <span style="font-weight: 600;" class="text-sm">Total Uang Masuk (Dikonfirmasi &amp; Selesai)</span>
             <span class="tabular-nums text-[#E8BC52]" style="font-weight: 800; font-size: 1.125rem;" x-text="window.formatRupiah(totalPaidRevenue())"></span>
         </div>
     </div>
@@ -185,10 +184,12 @@
 
 @push('scripts')
 <script>
-function adminReportsPage({ bookings, today, monthDefault, rangeFromDefault, rangeToDefault }) {
+function adminReportsPage({ bookings, payments, courts, today, monthDefault, rangeFromDefault, rangeToDefault }) {
     let chart = null;
     return {
         bookings,
+        payments: payments || [],
+        courts: courts || [],
         reportMode: 'monthly', // 'daily' | 'monthly' | 'range'
         dailyDate: today,
         monthlyMonth: monthDefault,
@@ -205,43 +206,67 @@ function adminReportsPage({ bookings, today, monthDefault, rangeFromDefault, ran
             this.$nextTick(() => this.updateChart());
         },
 
-        filtered() {
-            return this.bookings.filter(b => {
+        openPrintReport() {
+            const url = new URL('{{ route('admin.reports.print') }}', window.location.origin);
+            url.searchParams.set('mode', this.reportMode);
+            if (this.reportMode === 'daily') {
+                url.searchParams.set('date', this.dailyDate);
+            } else if (this.reportMode === 'monthly') {
+                url.searchParams.set('month', this.monthlyMonth);
+            } else {
+                url.searchParams.set('from', this.dateFrom);
+                url.searchParams.set('to', this.dateTo);
+            }
+            if (this.filterStatus) {
+                url.searchParams.set('status', this.filterStatus);
+            }
+            window.open(url.toString(), '_blank', 'noopener,noreferrer');
+        },
+
+        filteredBookings() {
+            return this.bookings.filter(booking => {
                 let matchPeriod = true;
                 if (this.reportMode === 'daily') {
-                    matchPeriod = b.date === this.dailyDate;
+                    matchPeriod = booking.date === this.dailyDate;
                 } else if (this.reportMode === 'monthly') {
-                    matchPeriod = b.date.startsWith(this.monthlyMonth);
+                    matchPeriod = booking.date.startsWith(this.monthlyMonth);
                 } else {
-                    matchPeriod = b.date >= this.dateFrom && b.date <= this.dateTo;
+                    matchPeriod = booking.date >= this.dateFrom && booking.date <= this.dateTo;
                 }
-                const matchStatus = !this.filterStatus || b.status === this.filterStatus;
+                const matchStatus = !this.filterStatus || booking.status === this.filterStatus;
+                return matchPeriod && matchStatus;
+            });
+        },
+
+        filtered() {
+            return this.payments.filter(payment => {
+                let matchPeriod = true;
+                if (this.reportMode === 'daily') {
+                    matchPeriod = payment.paidDate === this.dailyDate;
+                } else if (this.reportMode === 'monthly') {
+                    matchPeriod = payment.paidDate.startsWith(this.monthlyMonth);
+                } else {
+                    matchPeriod = payment.paidDate >= this.dateFrom && payment.paidDate <= this.dateTo;
+                }
+                const matchStatus = !this.filterStatus || payment.bookingStatus === this.filterStatus;
                 return matchPeriod && matchStatus;
             });
         },
 
         totalPaidRevenue() {
-            return this.filtered()
-                .filter(b => b.status === 'dikonfirmasi' || b.status === 'selesai')
-                .reduce((sum, b) => sum + Number(b.paidAmount || 0), 0);
+            return this.filtered().reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
         },
 
-        totalOutstandingDp() {
-            return this.filtered()
-                .filter(b => b.status === 'dikonfirmasi' && b.paymentStatus === 'dp')
-                .reduce((sum, b) => sum + Number(b.remainingAmount || 0), 0);
-        },
 
         updateChart() {
             const canvas = this.$refs.courtRevenueChart;
             if (!canvas || !window.Chart) return;
 
-            const byCourt = { 'Lapangan A': 0, 'Lapangan B': 0, 'Lapangan C': 0 };
-            this.filtered()
-                .filter(b => b.status === 'dikonfirmasi' || b.status === 'selesai')
-                .forEach(b => {
-                    byCourt[b.courtName] = (byCourt[b.courtName] || 0) + Number(b.paidAmount || 0);
-                });
+            const byCourt = {};
+            this.courts.forEach(c => { byCourt[c.name] = 0; });
+            this.filtered().forEach(payment => {
+                byCourt[payment.courtName] = (byCourt[payment.courtName] || 0) + Number(payment.amount || 0);
+            });
 
             const labels = Object.keys(byCourt);
             const values = Object.values(byCourt);
@@ -289,19 +314,24 @@ function adminReportsPage({ bookings, today, monthDefault, rangeFromDefault, ran
         },
 
         exportCsv() {
-            const headers = ['Kode', 'Pelanggan', 'Lapangan', 'Tanggal', 'Jam', 'Total Sewa', 'Uang Masuk', 'Pembayaran', 'Status'];
-            const rows = this.filtered().map(b => [
-                b.code,
-                `"${b.customerName.replace(/"/g, '""')}"`,
-                `"${b.courtName}"`,
-                b.date,
-                `${window.formatHour(b.startHour)}-${window.formatHour(b.endHour)}`,
-                b.totalPrice,
-                b.paidAmount || 0,
-                this.paymentLabel(b.paymentStatus),
-                this.bookingLabel(b.status)
+            const sanitizeCell = value => {
+                let text = String(value ?? '');
+                if (/^[=+@-]/.test(text)) text = "'" + text;
+                return `"${text.replace(/"/g, '""')}"`;
+            };
+            const headers = ['Kode Booking', 'Pelanggan', 'Lapangan', 'Nominal', 'Jam Main', 'Waktu Diterima', 'Jenis', 'Channel', 'Status Booking'];
+            const rows = this.filtered().map(payment => [
+                payment.bookingCode,
+                payment.customerName,
+                payment.courtName,
+                payment.amount,
+                `${window.formatHour(payment.startHour)}-${window.formatHour(payment.endHour)}`,
+                payment.paidAt,
+                this.paymentLabel(payment.purpose),
+                this.channelLabel(payment.channel),
+                this.bookingLabel(payment.bookingStatus)
             ]);
-            const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const csv = [headers, ...rows].map(row => row.map(sanitizeCell).join(',')).join('\n');
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -333,16 +363,18 @@ function adminReportsPage({ bookings, today, monthDefault, rangeFromDefault, ran
             }[s] || 'bg-[#ECEEEB] text-[#455049] border-[#D1D6CF]';
         },
 
-        paymentLabel(p) {
-            return { belum_bayar: 'Belum Bayar', dp: 'DP (50%)', lunas: 'Lunas' }[p] || 'Belum Bayar';
+        paymentLabel(purpose) {
+            return { full: 'Lunas' }[purpose] || 'Pembayaran';
         },
 
-        paymentBadgeClass(p) {
+        paymentBadgeClass(purpose) {
             return {
-                belum_bayar: 'bg-[#FDECEC] text-[#A82828] border-[#F2BCBC]',
-                dp: 'bg-[#FEF6E0] text-[#9A6E12] border-[#E8C872]',
-                lunas: 'bg-[#E7F3EC] text-[#114A2B] border-[#B4D8C1]',
-            }[p] || 'bg-[#FDECEC] text-[#A82828] border-[#F2BCBC]';
+                full: 'bg-[#E7F3EC] text-[#114A2B] border-[#B4D8C1]',
+            }[purpose] || 'bg-[#ECEEEB] text-[#455049] border-[#D1D6CF]';
+        },
+
+        channelLabel(channel) {
+            return { manual_transfer: 'Transfer Manual', cash: 'Tunai', qris: 'QRIS' }[channel] || channel;
         }
     };
 }

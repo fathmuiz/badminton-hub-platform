@@ -5,7 +5,13 @@
 @section('content')
 <div class="min-h-screen flex items-center justify-center bg-[#F6F5F0] p-4"
      x-data="{
-         form: { name: '', email: '', phone: '', password: '', confirmPassword: '' },
+         form: {
+             name: @js(old('name', '')),
+             email: @js(old('email', '')),
+             phone: @js(old('phone', '')),
+             password: '',
+             confirmPassword: ''
+         },
          agreed: false,
          showPw: false,
          errors: {},
@@ -14,7 +20,8 @@
          validateAndSubmit(e) {
              const errs = {};
              if (!this.form.name.trim()) errs.name = 'Nama lengkap wajib diisi';
-             if (!this.form.email.includes('@')) errs.email = 'Email tidak valid';
+             if (!this.form.email.trim()) errs.email = 'Email wajib diisi';
+             else if (!/^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(this.form.email)) errs.email = 'Pendaftaran akun wajib menggunakan alamat email @gmail.com';
              if (this.form.phone.replace(/\D/g, '').length < 10) errs.phone = 'Nomor telepon minimal 10 digit';
              if (this.form.password.length < 8) errs.password = 'Password minimal 8 karakter';
              if (this.form.password !== this.form.confirmPassword) errs.confirmPassword = 'Konfirmasi password tidak cocok';
@@ -26,7 +33,8 @@
              }
              this.loading = true;
          }
-     }">
+     }"
+     @pageshow.window="if ($event.persisted) loading = false">
     <div class="w-full max-w-md">
         <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-8">
             <a href="{{ route('landing') }}" class="inline-flex items-center mb-6">
@@ -34,6 +42,14 @@
             </a>
             <h1 class="text-[#101D16] mb-1 tracking-tight" style="font-weight: 800; font-size: 1.5rem;">Buat Akun Baru</h1>
             <p class="text-[#526158] mb-6 text-sm">Daftar untuk memesan lapangan di Hall GOR Badminton Lebah.</p>
+
+            @if($errors->any())
+                <div class="bg-[#FDECEC] border border-[#F2BCBC] rounded-[3px] p-3 mb-4 text-[#A82828] text-xs space-y-1">
+                    @foreach($errors->all() as $err)
+                        <p>{{ $err }}</p>
+                    @endforeach
+                </div>
+            @endif
 
             <form method="POST" action="{{ route('register.post') }}" @submit="validateAndSubmit($event)" class="space-y-4">
                 @csrf
@@ -47,9 +63,11 @@
 
                 <div>
                     <label class="block text-[#101D16] mb-1.5 text-sm" style="font-weight: 600;">Email</label>
-                    <input type="email" name="email" x-model="form.email" @input="delete errors.email" placeholder="nama@email.com"
+                    <input type="email" name="email" x-model="form.email" @input="delete errors.email" placeholder="nama@gmail.com"
+                           pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.com" title="Pendaftaran akun wajib menggunakan alamat email @gmail.com." required
                            :class="errors.email ? 'border-[#C53030] bg-[#FDECEC]' : 'border-[#CFD6CE] bg-[#FAFAF8]'"
                            class="w-full px-3.5 py-2.5 border rounded-[3px] focus:outline-none focus:border-[#113D25] focus:bg-white transition-colors text-sm" />
+                    <p class="text-xs text-[#526158] mt-1">Gunakan alamat email @gmail.com untuk mendaftar.</p>
                     <p x-show="errors.email" x-text="errors.email" class="text-[#A82828] text-xs mt-1"></p>
                 </div>
 
@@ -77,7 +95,7 @@
 
                 <div>
                     <label class="block text-[#101D16] mb-1.5 text-sm" style="font-weight: 600;">Konfirmasi Password</label>
-                    <input type="password" x-model="form.confirmPassword" @input="delete errors.confirmPassword" placeholder="Ulangi password"
+                    <input type="password" name="password_confirmation" x-model="form.confirmPassword" @input="delete errors.confirmPassword" placeholder="Ulangi password"
                            :class="errors.confirmPassword ? 'border-[#C53030] bg-[#FDECEC]' : 'border-[#CFD6CE] bg-[#FAFAF8]'"
                            class="w-full px-3.5 py-2.5 border rounded-[3px] focus:outline-none focus:border-[#113D25] focus:bg-white transition-colors text-sm" />
                     <p x-show="errors.confirmPassword" x-text="errors.confirmPassword" class="text-[#A82828] text-xs mt-1"></p>
@@ -125,15 +143,14 @@
                 <template x-if="policyModal === 'terms'">
                     <div class="space-y-2.5">
                         <p>1. Pemesanan lapangan dilakukan sesuai jam operasional 07.00 – 22.00 WIB.</p>
-                        <p>2. Pembayaran dapat menggunakan skema DP (50%) atau Lunas (100%) melalui transfer ke rekening resmi GOR, dan bukti bayar wajib diunggah untuk verifikasi admin.</p>
-                        <p>3. Sisa pelunasan bagi skema DP wajib dibayarkan di lokasi GOR sebelum sesi bermain dimulai.</p>
-                        <p>4. Pembatalan dapat dilakukan selama status masih menunggu pembayaran.</p>
+                        <p>2. Pembayaran wajib lunas 100% melalui QRIS atau Tunai Kasir. Bukti foto tidak diperlukan; pembayaran dikonfirmasi admin/kasir.</p>
+                        <p>3. Pembatalan dapat dilakukan selama status masih menunggu pembayaran.</p>
                     </div>
                 </template>
                 <template x-if="policyModal === 'privacy'">
                     <div class="space-y-2.5">
                         <p>1. Data nama, email, dan nomor telepon digunakan untuk identifikasi reservasi lapangan di Hall GOR Badminton Lebah Ciledug.</p>
-                        <p>2. Bukti transfer hanya digunakan untuk verifikasi pembayaran oleh pengelola Hall GOR Badminton Lebah.</p>
+                        <p>2. Data transaksi pembayaran digunakan untuk pencatatan dan konfirmasi pembayaran oleh admin/kasir.</p>
                     </div>
                 </template>
             </div>

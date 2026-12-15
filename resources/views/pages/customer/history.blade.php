@@ -13,7 +13,7 @@
 <div x-data="{ activeTab: 'aktif', cancelBookingId: null, cancelCode: '' }">
     <p class="text-[#B8861E] text-xs uppercase tracking-[0.18em] mb-1" style="font-weight: 700;">Status &amp; Riwayat</p>
     <h1 class="text-[#101D16] mb-1.5 tracking-tight" style="font-weight: 800; font-size: 1.75rem;">Booking Saya</h1>
-    <p class="text-[#526158] mb-6 text-sm">Pantau status reservasi aktif, status DP/Lunas, dan riwayat bermain Anda.</p>
+    <p class="text-[#526158] mb-6 text-sm">Pantau status pembayaran reservasi aktif dan riwayat bermain Anda.</p>
 
     @if(session('success_message'))
         <div class="bg-[#E7F3EC] border border-[#B4D8C1] rounded-[3px] p-4 mb-6 text-[#114A2B] text-sm flex items-center gap-2">
@@ -62,27 +62,31 @@
                             </div>
                         </div>
 
+                        @if($booking['status'] === 'menunggu_pembayaran' && ($booking['holdExpiresAtCarbon'] ?? null))
+                            <x-payment-countdown :expires-at="$booking['holdExpiresAtCarbon']" class="mb-4" />
+                        @endif
+
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-sm pb-4 border-b border-[#ECEEEB]">
                             <div>
                                 <p class="text-[#526158] text-xs">Tanggal</p>
-                                <p class="text-[#101D16]" style="font-weight: 600;">{{ \App\Services\DummyDataService::formatDateIndo($booking['date']) }}</p>
+                                <p class="text-[#101D16]" style="font-weight: 600;">{{ \App\Services\GorService::formatDateIndo($booking['date']) }}</p>
                             </div>
                             <div>
                                 <p class="text-[#526158] text-xs">Jam</p>
                                 <p class="text-[#101D16] tabular-nums" style="font-weight: 600;">
-                                    {{ \App\Services\DummyDataService::formatTime($booking['startHour']) }} – {{ \App\Services\DummyDataService::formatTime($booking['endHour']) }} WIB
+                                    {{ \App\Services\GorService::formatTime($booking['startHour']) }} – {{ \App\Services\GorService::formatTime($booking['endHour']) }} WIB
                                 </p>
                             </div>
                             <div>
                                 <p class="text-[#526158] text-xs">Total Harga</p>
-                                <p class="text-[#0B2B1A] tabular-nums" style="font-weight: 800;">{{ \App\Services\DummyDataService::formatCurrency($booking['totalPrice']) }}</p>
+                                <p class="text-[#0B2B1A] tabular-nums" style="font-weight: 800;">{{ \App\Services\GorService::formatCurrency($booking['totalPrice']) }}</p>
                             </div>
                             <div>
                                 <p class="text-[#526158] text-xs">Sudah Dibayar / Sisa</p>
                                 <p class="text-[#101D16] text-xs tabular-nums mt-0.5" style="font-weight: 600;">
-                                    {{ \App\Services\DummyDataService::formatCurrency($booking['paidAmount'] ?? 0) }}
+                                    {{ \App\Services\GorService::formatCurrency($booking['paidAmount'] ?? 0) }}
                                     @if(($booking['remainingAmount'] ?? 0) > 0)
-                                        <span class="text-[#9A6E12]">(Sisa {{ \App\Services\DummyDataService::formatCurrency($booking['remainingAmount']) }})</span>
+                                        <span class="text-[#9A6E12]">(Sisa {{ \App\Services\GorService::formatCurrency($booking['remainingAmount']) }})</span>
                                     @endif
                                 </p>
                             </div>
@@ -91,6 +95,9 @@
                         <div class="flex flex-wrap items-center gap-3">
                             <a href="{{ route('customer.history.detail', $booking['id']) }}" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
                                 Detail <x-icon name="chevron-right" class="w-4 h-4" />
+                            </a>
+                            <a href="{{ route('customer.history.receipt', $booking['id']) }}" target="_blank" rel="noopener" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
+                                Cetak / PDF <x-icon name="printer" class="w-4 h-4" />
                             </a>
                             @if($booking['status'] === 'menunggu_pembayaran')
                                 <a href="{{ route('customer.payment', $booking['id']) }}"
@@ -137,23 +144,26 @@
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4 text-sm pb-4 border-b border-[#ECEEEB]">
                             <div>
                                 <p class="text-[#526158] text-xs">Tanggal</p>
-                                <p class="text-[#101D16]" style="font-weight: 600;">{{ \App\Services\DummyDataService::formatDateIndo($booking['date']) }}</p>
+                                <p class="text-[#101D16]" style="font-weight: 600;">{{ \App\Services\GorService::formatDateIndo($booking['date']) }}</p>
                             </div>
                             <div>
                                 <p class="text-[#526158] text-xs">Jam</p>
                                 <p class="text-[#101D16] tabular-nums" style="font-weight: 600;">
-                                    {{ \App\Services\DummyDataService::formatTime($booking['startHour']) }} – {{ \App\Services\DummyDataService::formatTime($booking['endHour']) }} WIB
+                                    {{ \App\Services\GorService::formatTime($booking['startHour']) }} – {{ \App\Services\GorService::formatTime($booking['endHour']) }} WIB
                                 </p>
                             </div>
                             <div>
                                 <p class="text-[#526158] text-xs">Total</p>
-                                <p class="text-[#0B2B1A] tabular-nums" style="font-weight: 800;">{{ \App\Services\DummyDataService::formatCurrency($booking['totalPrice']) }}</p>
+                                <p class="text-[#0B2B1A] tabular-nums" style="font-weight: 800;">{{ \App\Services\GorService::formatCurrency($booking['totalPrice']) }}</p>
                             </div>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-3">
                             <a href="{{ route('customer.history.detail', $booking['id']) }}" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
                                 Detail <x-icon name="chevron-right" class="w-4 h-4" />
+                            </a>
+                            <a href="{{ route('customer.history.receipt', $booking['id']) }}" target="_blank" rel="noopener" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
+                                Cetak / PDF <x-icon name="printer" class="w-4 h-4" />
                             </a>
                         </div>
                     </div>

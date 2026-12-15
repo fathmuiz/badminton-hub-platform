@@ -43,11 +43,13 @@
                 </div>
 
                 <div class="hidden md:flex items-center gap-3">
-                    <a href="{{ route('switch.role', 'admin') }}"
-                       class="text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-[2px] border border-[#D9A736]/40 text-[#E8BC52] hover:bg-[#D9A736]/15 transition-colors"
-                       style="font-weight: 700;" title="Pratinjau Panel Admin/Owner">
-                        Panel Admin →
-                    </a>
+                    @if(($currentUser['role'] ?? '') === 'admin')
+                        <a href="{{ route('admin.dashboard') }}"
+                           class="text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-[2px] border border-[#D9A736]/40 text-[#E8BC52] hover:bg-[#D9A736]/15 transition-colors"
+                           style="font-weight: 700;" title="Kembali ke Panel Admin">
+                            Panel Admin →
+                        </a>
+                    @endif
                     <div class="relative" @click.outside="dropdownOpen = false">
                         <button type="button" @click="dropdownOpen = !dropdownOpen"
                                 class="flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] border border-white/15 hover:border-[#D9A736]/60 transition-colors">
@@ -95,9 +97,11 @@
             <a href="{{ route('customer.profile') }}" class="flex items-center gap-2 px-3 py-2 text-[#DCE5DF] hover:bg-white/10 rounded-[3px] text-sm">
                 <x-icon name="user" class="w-4 h-4" />Profil Saya
             </a>
-            <a href="{{ route('switch.role', 'admin') }}" class="flex items-center gap-2 px-3 py-2 text-[#E8BC52] hover:bg-white/10 rounded-[3px] text-sm">
-                <x-icon name="shield" class="w-4 h-4" />Pratinjau Panel Admin
-            </a>
+            @if(($currentUser['role'] ?? '') === 'admin')
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 px-3 py-2 text-[#E8BC52] hover:bg-white/10 rounded-[3px] text-sm">
+                    <x-icon name="shield" class="w-4 h-4" />Panel Admin
+                </a>
+            @endif
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit" class="flex items-center gap-2 px-3 py-2 text-red-300 hover:bg-red-500/20 rounded-[3px] w-full text-sm text-left">

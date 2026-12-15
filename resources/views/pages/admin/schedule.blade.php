@@ -1,249 +1,152 @@
 @extends('layouts.admin')
 
-@section('title', 'Jadwal & Booking Offline — Panel Admin Lebah Badminton')
+@section('title', 'Booking Offline — Panel Admin Lebah Badminton')
 
 @section('content')
 @php
     $activeCourts = collect($courts)->where('isActive', true)->values()->all();
 @endphp
 
-<div x-data="adminSchedulePage({
+<div x-data="adminOfflineBookingPage({
         courts: @js($activeCourts),
         bookings: @js($bookings),
         timeSlots: @js($timeSlots),
-        today: '{{ $todayDate }}'
+        today: @js($todayDate),
+        clockNow: @js(now('Asia/Jakarta')->toIso8601String())
     })">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-            <h1 style="font-weight: 800; font-size: 1.65rem;" class="text-[#101D16] tracking-tight mb-1">Jadwal Lapangan</h1>
-            <p class="text-[#526158] text-sm">Pantau slot terisi/kosong dan buat booking offline untuk pelanggan walk-in atau WhatsApp.</p>
-        </div>
-        <button type="button" @click="openOfflineModal()"
-                class="flex items-center gap-2 bg-[#D9A736] text-[#0B2B1A] px-4 py-2.5 rounded-[3px] hover:bg-[#E8BC52] transition-colors text-xs uppercase tracking-wider self-start"
-                style="font-weight: 800;">
-            <x-icon name="plus" class="w-4 h-4" />Buat Booking Offline / Admin
-        </button>
+    <div class="mb-6">
+        <h1 style="font-weight: 800; font-size: 1.65rem;" class="text-[#101D16] tracking-tight mb-1">Booking Offline</h1>
+        <p class="text-[#526158] text-sm">Buat booking untuk pelanggan walk-in atau reservasi melalui WhatsApp.</p>
     </div>
 
-    {{-- Toast sukses --}}
     <div x-show="successToast" x-cloak class="bg-[#E7F3EC] border border-[#B4D8C1] rounded-[3px] p-3.5 mb-5 text-[#114A2B] text-sm flex items-center gap-2">
         <x-icon name="check-circle" class="w-4 h-4 flex-shrink-0" />
         <span x-text="successToast"></span>
     </div>
 
-    {{-- Filters --}}
-    <div class="flex flex-wrap gap-4 mb-6">
-        <div>
-            <label class="block text-[#101D16] mb-1.5 text-xs uppercase tracking-wider" style="font-weight: 700;">Lapangan</label>
-            <select x-model="selectedCourtId"
-                    class="px-3.5 py-2.5 bg-white border border-[#CFD6CE] rounded-[3px] focus:outline-none focus:border-[#113D25] text-[#101D16] text-sm">
-                <template x-for="c in courts" :key="c.id">
-                    <option :value="c.id" x-text="c.name + ' — ' + window.formatRupiah(c.pricePerHour) + '/jam'"></option>
-                </template>
-            </select>
+    <div class="bg-white border border-[#DCE1DB] rounded-[3px]">
+        <div class="p-5 border-b border-[#ECEEEB]">
+            <h2 style="font-weight: 800;" class="text-[#101D16]">Buat Booking Offline / Admin</h2>
+            <p class="text-xs text-[#526158] mt-1">Pilih lapangan, tanggal, dan slot jam bermain.</p>
         </div>
-        <div>
-            <label class="block text-[#101D16] mb-1.5 text-xs uppercase tracking-wider" style="font-weight: 700;">Tanggal</label>
-            <input type="date" x-model="selectedDate"
-                   class="px-3.5 py-2.5 bg-white border border-[#CFD6CE] rounded-[3px] focus:outline-none focus:border-[#113D25] text-[#101D16] text-sm tabular-nums" />
-        </div>
-    </div>
 
-    {{-- Legend 5 status --}}
-    <div class="flex flex-wrap gap-4 mb-5 text-xs uppercase tracking-wider" style="font-weight: 600;">
-        @foreach([
-            ['color' => 'bg-[#E7F3EC] border border-[#16803C]', 'label' => 'Tersedia'],
-            ['color' => 'bg-[#0B2B1A] border border-[#D9A736]', 'label' => 'Dikonfirmasi (Lunas)'],
-            ['color' => 'bg-[#1D5477] border border-[#133A54]', 'label' => 'Dikonfirmasi (DP)'],
-            ['color' => 'bg-[#D9A736] border border-[#B8861E]', 'label' => 'Menunggu Verifikasi'],
-            ['color' => 'bg-[#E4E7E1] border border-[#CFD6CE]', 'label' => 'Menunggu Pembayaran'],
-        ] as $l)
-            <div class="flex items-center gap-1.5">
-                <div class="w-3 h-3 rounded-[2px] {{ $l['color'] }}"></div>
-                <span class="text-[#526158]">{{ $l['label'] }}</span>
-            </div>
-        @endforeach
-    </div>
-
-    {{-- Grid Slot --}}
-    <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-6 mb-5">
-        <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
-            <template x-for="hour in timeSlots" :key="hour">
-                <button type="button"
-                        @click="onSlotClick(hour)"
-                        :class="slotClass(hour)"
-                        :title="slotTitle(hour)"
-                        class="py-3 rounded-[3px] text-sm text-center tabular-nums transition-opacity hover:opacity-90"
-                        style="font-weight: 700;">
-                    <div x-text="window.formatHour(hour)"></div>
-                    <template x-if="getSlotBooking(hour)">
-                        <div class="text-[10px] mt-0.5 opacity-90 truncate px-1" style="font-weight: 600;"
-                             x-text="slotSubtitle(getSlotBooking(hour))"></div>
-                    </template>
-                    <template x-if="!getSlotBooking(hour)">
-                        <div class="text-[10px] mt-0.5 opacity-75" style="font-weight: 600;">Kosong</div>
-                    </template>
-                </button>
-            </template>
-        </div>
-    </div>
-
-    {{-- Detail Booking pada tanggal & lapangan terpilih --}}
-    <template x-if="relevantBookings().length > 0">
-        <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-5">
-            <h3 style="font-weight: 800;" class="text-[#101D16] mb-4 text-xs uppercase tracking-wider">
-                Detail Booking — <span x-text="selectedDate"></span>
-            </h3>
-            <div class="space-y-2.5">
-                <template x-for="b in relevantBookings()" :key="b.id">
-                    <div class="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#FAFAF8] border border-[#ECEEEB] rounded-[3px]">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <p style="font-weight: 700;" class="text-[#101D16] text-sm" x-text="b.customerName"></p>
-                                <span x-show="b.bookingSource === 'offline'" class="px-1.5 py-0.5 bg-[#EEF1EC] border border-[#CFD6CE] text-[#113D25] rounded-[2px] text-[10px] uppercase" style="font-weight: 700;">Offline</span>
+        <form @submit.prevent="submitOfflineBooking()" class="p-5 space-y-5">
+            <div>
+                <label class="block text-[#101D16] mb-2 text-xs uppercase tracking-wider" style="font-weight: 700;">Pilih Lapangan</label>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <template x-for="c in courts" :key="c.id">
+                        <button type="button" @click="selectOfflineCourt(c)"
+                                :aria-pressed="String(offlineForm.courtId) === String(c.id)"
+                                :class="offlineCourtCardClass(c)"
+                                class="overflow-hidden rounded-[3px] border-2 bg-white text-left transition-all focus:outline-none focus:ring-2 focus:ring-offset-2">
+                            <div class="relative aspect-video overflow-hidden rounded-[3px] bg-[#F2F4F1]">
+                                <img :src="c.image" :alt="c.name" x-on:error="useCourtFallbackImage($event, c)" class="h-full w-full rounded-[3px] object-cover" />
+                                <span :class="courtBadgeClass(c.color)" class="absolute left-2 top-2 rounded-[2px] px-2 py-1 text-[10px] uppercase tracking-wider" style="font-weight: 800;" x-text="courtColorLabel(c.color)"></span>
                             </div>
-                            <p class="text-[#526158] text-xs tabular-nums">
-                                <span x-text="window.formatHour(b.startHour) + ' – ' + window.formatHour(b.endHour) + ' WIB'"></span>
-                                • <span class="font-mono" x-text="b.code"></span>
-                                • <span x-text="window.formatRupiah(b.totalPrice)"></span>
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span :class="paymentBadgeClass(b.paymentStatus)"
-                                  class="px-2 py-0.5 rounded-[2px] border text-[11px] uppercase tracking-wider"
-                                  style="font-weight: 700;"
-                                  x-text="paymentLabel(b.paymentStatus)"></span>
-                            <span :class="bookingBadgeClass(b.status)"
-                                  class="px-2 py-0.5 rounded-[2px] border text-[11px] uppercase tracking-wider"
-                                  style="font-weight: 700;"
-                                  x-text="bookingLabel(b.status)"></span>
-                        </div>
-                    </div>
-                </template>
-            </div>
-        </div>
-    </template>
-
-    <template x-if="relevantBookings().length === 0">
-        <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-8 text-center">
-            <p class="text-[#526158] text-sm">Belum ada booking untuk lapangan dan tanggal ini. Klik slot kosong atau tombol "Buat Booking Offline / Admin" untuk menambahkan.</p>
-        </div>
-    </template>
-
-    {{-- Modal Buat Booking Offline / Admin --}}
-    <div x-show="offlineModal" x-cloak class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-        <div class="bg-white border border-[#DCE1DB] rounded-[3px] w-full max-w-lg max-h-[92vh] overflow-y-auto" @click.outside="offlineModal = false">
-            <div class="flex items-center justify-between p-5 border-b border-[#ECEEEB]">
-                <div>
-                    <h2 style="font-weight: 800;" class="text-[#101D16]">Buat Booking Offline / Admin</h2>
-                    <p class="text-xs text-[#526158]">Input pemesanan walk-in atau reservasi via WhatsApp.</p>
+                            <div class="p-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <h3 class="text-sm text-[#101D16]" style="font-weight: 800;" x-text="c.name"></h3>
+                                        <p class="mt-1 text-xs text-[#526158] tabular-nums" style="font-weight: 600;" x-text="window.formatRupiah(c.pricePerHour) + ' / jam'"></p>
+                                    </div>
+                                    <span x-show="String(offlineForm.courtId) === String(c.id)" x-cloak class="inline-flex shrink-0 items-center gap-1 text-xs text-[#113D25]" style="font-weight: 800;">
+                                        <x-icon name="check-circle" class="h-4 w-4" />Dipilih
+                                    </span>
+                                </div>
+                            </div>
+                        </button>
+                    </template>
                 </div>
-                <button type="button" @click="offlineModal = false" class="p-1.5 hover:bg-[#F6F5F0] rounded-[2px]">
-                    <x-icon name="x" class="w-5 h-5 text-[#526158]" />
-                </button>
             </div>
 
-            <form @submit.prevent="submitOfflineBooking()" class="p-5 space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[#101D16] mb-1 text-xs uppercase tracking-wider" style="font-weight: 700;">Lapangan</label>
-                        <select x-model="offlineForm.courtId" @change="offlineForm.selectedHours = []"
-                                class="w-full px-3 py-2 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] text-sm">
-                            <template x-for="c in courts" :key="c.id">
-                                <option :value="c.id" x-text="c.name"></option>
-                            </template>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-[#101D16] mb-1 text-xs uppercase tracking-wider" style="font-weight: 700;">Tanggal</label>
-                        <input type="date" x-model="offlineForm.date" @change="offlineForm.selectedHours = []" required
-                               class="w-full px-3 py-2 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] text-sm tabular-nums" />
-                    </div>
-                </div>
+            <div class="max-w-sm">
+                <label class="block text-[#101D16] mb-1 text-xs uppercase tracking-wider" style="font-weight: 700;">Tanggal</label>
+                <input type="date" x-model="offlineForm.date" @change="offlineForm.selectedHours = []; offlineError = ''" :min="today" required
+                       class="w-full px-3 py-2 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] text-sm tabular-nums" />
+            </div>
 
+            <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <label class="block text-[#101D16] text-xs uppercase tracking-wider" style="font-weight: 700;">Pilih Slot Jam (Berurutan)</label>
+                    <p class="text-[11px] text-[#526158]">Jam operasional 07.00–22.00 WIB</p>
+                </div>
+                <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
+                    <template x-for="h in timeSlots" :key="h">
+                        <button type="button"
+                                @click="toggleOfflineHour(h)"
+                                :disabled="isHourUnavailableForForm(h)"
+                                :class="offlineHourClass(h)"
+                                class="min-h-14 rounded-[3px] border text-xs tabular-nums transition-colors"
+                                style="font-weight: 700;">
+                            <span x-text="window.formatHour(h)"></span>
+                            <span x-show="isHourPassedForForm(h)" class="mt-0.5 block text-[9px] uppercase tracking-wide">Sudah Lewat</span>
+                            <span x-show="!isHourPassedForForm(h) && isHourOccupiedForForm(h)" class="mt-0.5 block text-[9px] uppercase tracking-wide">Terisi</span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-[#101D16] mb-1.5 text-xs uppercase tracking-wider" style="font-weight: 700;">Pilih Slot Jam Kosong (Berurutan)</label>
-                    <div class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
-                        <template x-for="h in timeSlots" :key="h">
-                            <button type="button"
-                                    @click="toggleOfflineHour(h)"
-                                    :disabled="isHourOccupiedForForm(h)"
-                                    :class="isHourOccupiedForForm(h)
-                                        ? 'bg-[#ECEEEB] border-[#DCE1DB] text-[#9AA69F] cursor-not-allowed line-through'
-                                        : (offlineForm.selectedHours.includes(h)
-                                            ? 'bg-[#0B2B1A] border-[#D9A736] text-[#E8BC52]'
-                                            : 'bg-[#F2F8F4] border-[#B4D8C1] text-[#114A2B] hover:bg-[#113D25] hover:text-white')"
-                                    class="py-2 rounded-[2px] border text-xs tabular-nums" style="font-weight: 700;"
-                                    x-text="window.formatHour(h)"></button>
-                        </template>
-                    </div>
+                    <label class="block text-[#101D16] mb-1 text-xs uppercase tracking-wider" style="font-weight: 700;">Nama Pelanggan</label>
+                    <input type="text" x-model="offlineForm.customerName" required placeholder="Nama lengkap / Klub"
+                           class="w-full px-3 py-2 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] text-sm" />
                 </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[#101D16] mb-1 text-xs uppercase tracking-wider" style="font-weight: 700;">Nama Pelanggan</label>
-                        <input type="text" x-model="offlineForm.customerName" required placeholder="Nama lengkap / Klub"
-                               class="w-full px-3 py-2 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] text-sm" />
-                    </div>
-                    <div>
-                        <label class="block text-[#101D16] mb-1 text-xs uppercase tracking-wider" style="font-weight: 700;">No. HP / WhatsApp</label>
-                        <input type="tel" x-model="offlineForm.customerPhone" required placeholder="0812xxxx"
-                               class="w-full px-3 py-2 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] text-sm" />
-                    </div>
-                </div>
-
                 <div>
-                    <label class="block text-[#101D16] mb-1.5 text-xs uppercase tracking-wider" style="font-weight: 700;">Tipe Pembayaran</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <button type="button" @click="offlineForm.paymentType = 'belum_bayar'"
-                                :class="offlineForm.paymentType === 'belum_bayar' ? 'bg-[#0B2B1A] text-[#F6EBD0] border-[#0B2B1A]' : 'bg-[#FAFAF8] text-[#101D16] border-[#CFD6CE]'"
-                                class="py-2 px-3 rounded-[3px] border text-xs" style="font-weight: 700;">
-                            Belum Bayar
-                        </button>
-                        <button type="button" @click="offlineForm.paymentType = 'dp'"
-                                :class="offlineForm.paymentType === 'dp' ? 'bg-[#0B2B1A] text-[#F6EBD0] border-[#0B2B1A]' : 'bg-[#FAFAF8] text-[#101D16] border-[#CFD6CE]'"
-                                class="py-2 px-3 rounded-[3px] border text-xs" style="font-weight: 700;">
-                            DP (50%)
-                        </button>
-                        <button type="button" @click="offlineForm.paymentType = 'lunas'"
-                                :class="offlineForm.paymentType === 'lunas' ? 'bg-[#0B2B1A] text-[#F6EBD0] border-[#0B2B1A]' : 'bg-[#FAFAF8] text-[#101D16] border-[#CFD6CE]'"
-                                class="py-2 px-3 rounded-[3px] border text-xs" style="font-weight: 700;">
-                            Lunas (100%)
-                        </button>
-                    </div>
+                    <label class="block text-[#101D16] mb-1 text-xs uppercase tracking-wider" style="font-weight: 700;">No. HP / WhatsApp</label>
+                    <input type="tel" x-model="offlineForm.customerPhone" required placeholder="0812xxxx"
+                           class="w-full px-3 py-2 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] text-sm" />
                 </div>
+            </div>
 
-                <div class="bg-[#F6F5F0] border border-[#DCE1DB] rounded-[3px] p-3 text-sm flex items-center justify-between">
-                    <span class="text-[#526158]">Estimasi Total (<span x-text="offlineForm.selectedHours.length"></span> jam)</span>
-                    <span class="text-[#0B2B1A] tabular-nums" style="font-weight: 800;" x-text="window.formatRupiah(offlineTotal())"></span>
+            <div>
+                <label class="block text-[#101D16] mb-1.5 text-xs uppercase tracking-wider" style="font-weight: 700;">Tipe Pembayaran</label>
+                <div class="grid grid-cols-2 gap-2 max-w-md">
+                    <button type="button" @click="offlineForm.paymentType = 'belum_bayar'"
+                            :class="offlineForm.paymentType === 'belum_bayar' ? 'bg-[#0B2B1A] text-[#F6EBD0] border-[#0B2B1A]' : 'bg-[#FAFAF8] text-[#101D16] border-[#CFD6CE]'"
+                            class="py-2 px-3 rounded-[3px] border text-xs" style="font-weight: 700;">
+                        Belum Bayar
+                    </button>
+                    <button type="button" @click="offlineForm.paymentType = 'lunas'"
+                            :class="offlineForm.paymentType === 'lunas' ? 'bg-[#0B2B1A] text-[#F6EBD0] border-[#0B2B1A]' : 'bg-[#FAFAF8] text-[#101D16] border-[#CFD6CE]'"
+                            class="py-2 px-3 rounded-[3px] border text-xs" style="font-weight: 700;">
+                        Lunas (100%)
+                    </button>
                 </div>
+            </div>
 
-                <p x-show="offlineError" x-cloak x-text="offlineError" class="text-xs text-[#A82828]"></p>
+            <div class="bg-[#F6F5F0] border border-[#DCE1DB] rounded-[3px] p-3 text-sm flex items-center justify-between">
+                <span class="text-[#526158]">Estimasi Total (<span x-text="offlineForm.selectedHours.length"></span> jam)</span>
+                <span class="text-[#0B2B1A] tabular-nums" style="font-weight: 800;" x-text="window.formatRupiah(offlineTotal())"></span>
+            </div>
 
-                <div class="flex gap-2.5 pt-1">
-                    <button type="button" @click="offlineModal = false" class="flex-1 py-2.5 border border-[#CFD6CE] text-[#101D16] rounded-[3px] text-sm" style="font-weight: 600;">Batal</button>
-                    <button type="submit" class="flex-1 py-2.5 bg-[#0B2B1A] text-[#F6EBD0] rounded-[3px] hover:bg-[#14452B] text-sm" style="font-weight: 700;">Simpan Booking Offline</button>
-                </div>
-            </form>
-        </div>
+            <p x-show="offlineError" x-cloak x-text="offlineError" class="text-xs text-[#A82828]"></p>
+
+            <div class="flex justify-end pt-1">
+                <button type="submit" :disabled="submittingOffline" class="w-full sm:w-auto sm:min-w-56 px-5 py-2.5 bg-[#0B2B1A] text-[#F6EBD0] rounded-[3px] hover:bg-[#14452B] text-sm disabled:opacity-60" style="font-weight: 700;" x-text="submittingOffline ? 'Menyimpan...' : 'Simpan Booking Offline'"></button>
+            </div>
+        </form>
     </div>
 </div>
 @endsection
 
 @push('scripts')
 <script>
-function adminSchedulePage({ courts, bookings, timeSlots, today }) {
+function adminOfflineBookingPage({ courts, bookings, timeSlots, today, clockNow }) {
+    const csrf = document.querySelector('meta[name=csrf-token]').content;
+
     return {
         courts,
         bookings,
         timeSlots,
-        selectedCourtId: courts[0]?.id || '',
-        selectedDate: today,
-        offlineModal: false,
+        today,
+        clockNow,
+        clockInterval: null,
         offlineError: '',
+        submittingOffline: false,
         successToast: '',
         offlineForm: {
-            courtId: courts[0]?.id || '',
+            courtId: String(courts[0]?.id || ''),
             date: today,
             selectedHours: [],
             customerName: '',
@@ -251,162 +154,180 @@ function adminSchedulePage({ courts, bookings, timeSlots, today }) {
             paymentType: 'lunas',
         },
 
-        relevantBookings() {
-            return this.bookings.filter(b => b.courtId === this.selectedCourtId && b.date === this.selectedDate && b.status !== 'dibatalkan');
+        init() {
+            this.clockInterval = window.setInterval(() => {
+                this.clockNow = new Date().toISOString();
+            }, 30000);
         },
 
-        getSlotBooking(hour) {
-            return this.relevantBookings().find(b => hour >= b.startHour && hour < b.endHour) || null;
-        },
-
-        slotClass(hour) {
-            const b = this.getSlotBooking(hour);
-            if (!b) return 'bg-[#F2F8F4] text-[#114A2B] border border-[#B4D8C1] cursor-pointer';
-            if (b.status === 'dikonfirmasi') {
-                return b.paymentStatus === 'dp'
-                    ? 'bg-[#1D5477] text-white border border-[#133A54]'
-                    : 'bg-[#0B2B1A] text-[#E8BC52] border border-[#D9A736]';
-            }
-            if (b.status === 'menunggu_verifikasi') return 'bg-[#D9A736] text-[#0B2B1A] border border-[#B8861E]';
-            return 'bg-[#ECEEEB] text-[#526158] border border-[#CFD6CE]';
-        },
-
-        slotSubtitle(b) {
-            const name = (b.customerName || '').split(' ')[0];
-            if (b.status === 'dikonfirmasi' && b.paymentStatus === 'dp') return name + ' (DP)';
-            return name;
-        },
-
-        slotTitle(hour) {
-            const b = this.getSlotBooking(hour);
-            if (!b) return 'Tersedia — klik untuk buat booking offline';
-            return `${b.customerName} (${b.code}) — ${this.bookingLabel(b.status)} / ${this.paymentLabel(b.paymentStatus)}`;
-        },
-
-        onSlotClick(hour) {
-            if (!this.getSlotBooking(hour)) {
-                this.openOfflineModal(hour);
-            }
-        },
-
-        openOfflineModal(prefillHour = null) {
+        selectOfflineCourt(court) {
+            if (String(this.offlineForm.courtId) === String(court.id)) return;
+            this.offlineForm.courtId = String(court.id);
+            this.offlineForm.selectedHours = [];
             this.offlineError = '';
-            this.offlineForm = {
-                courtId: this.selectedCourtId,
-                date: this.selectedDate,
-                selectedHours: prefillHour !== null ? [prefillHour] : [],
-                customerName: '',
-                customerPhone: '',
-                paymentType: 'lunas',
+        },
+
+        useCourtFallbackImage(event, court) {
+            const image = event.target;
+            if (image.dataset.fallbackApplied === 'true') return;
+            image.dataset.fallbackApplied = 'true';
+            image.src = court.fallbackImage;
+        },
+
+        courtPalette(color) {
+            return {
+                merah: { border: 'border-[#B83437]', ring: 'ring-[#F4C6C7]', badge: 'bg-[#B83437] text-white' },
+                hijau: { border: 'border-[#16803C]', ring: 'ring-[#B4D8C1]', badge: 'bg-[#16803C] text-white' },
+                biru: { border: 'border-[#2257A4]', ring: 'ring-[#BBD4E5]', badge: 'bg-[#2257A4] text-white' },
+            }[color] || { border: 'border-[#113D25]', ring: 'ring-[#B4D8C1]', badge: 'bg-[#113D25] text-white' };
+        },
+
+        offlineCourtCardClass(court) {
+            const palette = this.courtPalette(court.color);
+            const isSelected = String(this.offlineForm.courtId) === String(court.id);
+            return isSelected
+                ? `${palette.border} ring-2 ${palette.ring} shadow-md`
+                : 'border-[#DCE1DB] hover:border-[#9AA69F]';
+        },
+
+        courtBadgeClass(color) {
+            return this.courtPalette(color).badge;
+        },
+
+        courtColorLabel(color) {
+            return { merah: 'Lapangan Merah', hijau: 'Lapangan Hijau', biru: 'Lapangan Biru' }[color] || 'Lapangan';
+        },
+
+        jakartaClock() {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Asia/Jakarta',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23',
+            }).formatToParts(new Date(this.clockNow));
+            const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+
+            return {
+                date: `${values.year}-${values.month}-${values.day}`,
+                minuteOfDay: Number(values.hour) * 60 + Number(values.minute),
             };
-            this.offlineModal = true;
+        },
+
+        isHourPassedForForm(hour) {
+            if (!this.offlineForm.date) return false;
+            const nowWib = this.jakartaClock();
+            return this.offlineForm.date < nowWib.date
+                || (this.offlineForm.date === nowWib.date && hour * 60 <= nowWib.minuteOfDay);
         },
 
         isHourOccupiedForForm(hour) {
-            return this.bookings.some(b =>
-                b.courtId === this.offlineForm.courtId &&
-                b.date === this.offlineForm.date &&
-                b.status !== 'dibatalkan' &&
-                hour >= b.startHour &&
-                hour < b.endHour
+            return this.bookings.some(booking =>
+                String(booking.courtId) === String(this.offlineForm.courtId)
+                && booking.date === this.offlineForm.date
+                && booking.status !== 'dibatalkan'
+                && hour >= booking.startHour
+                && hour < booking.endHour
             );
         },
 
+        isHourUnavailableForForm(hour) {
+            return this.isHourPassedForForm(hour) || this.isHourOccupiedForForm(hour);
+        },
+
+        offlineHourClass(hour) {
+            if (this.isHourPassedForForm(hour)) {
+                return 'bg-[#ECEEEB] border-[#DCE1DB] text-[#9AA69F] cursor-not-allowed line-through opacity-60';
+            }
+            if (this.isHourOccupiedForForm(hour)) {
+                return 'bg-[#ECEEEB] border-[#DCE1DB] text-[#9AA69F] cursor-not-allowed opacity-60';
+            }
+            return this.offlineForm.selectedHours.includes(hour)
+                ? 'bg-[#0B2B1A] border-[#D9A736] text-[#E8BC52]'
+                : 'bg-[#F2F8F4] border-[#B4D8C1] text-[#114A2B] hover:bg-[#113D25] hover:text-white';
+        },
+
         toggleOfflineHour(hour) {
-            if (this.isHourOccupiedForForm(hour)) return;
-            const cur = this.offlineForm.selectedHours;
-            if (cur.includes(hour)) {
-                this.offlineForm.selectedHours = cur.filter(h => h !== hour);
+            if (this.isHourUnavailableForForm(hour)) return;
+            const current = this.offlineForm.selectedHours;
+            if (current.includes(hour)) {
+                this.offlineForm.selectedHours = current.filter(selectedHour => selectedHour !== hour);
                 return;
             }
-            const next = [...cur, hour].sort((a, b) => a - b);
-            for (let i = 1; i < next.length; i++) {
-                if (next[i] - next[i - 1] > 1) {
+
+            const next = [...current, hour].sort((a, b) => a - b);
+            for (let index = 1; index < next.length; index++) {
+                if (next[index] - next[index - 1] > 1) {
                     this.offlineForm.selectedHours = [hour];
                     return;
                 }
             }
             this.offlineForm.selectedHours = next;
+            this.offlineError = '';
         },
 
         offlineTotal() {
-            const c = this.courts.find(ct => ct.id === this.offlineForm.courtId);
-            return c ? c.pricePerHour * this.offlineForm.selectedHours.length : 0;
+            const court = this.courts.find(item => String(item.id) === String(this.offlineForm.courtId));
+            return court ? court.pricePerHour * this.offlineForm.selectedHours.length : 0;
         },
 
-        submitOfflineBooking() {
+        async submitOfflineBooking() {
             if (this.offlineForm.selectedHours.length === 0) {
                 this.offlineError = 'Pilih minimal 1 slot jam bermain.';
                 return;
             }
-            const sorted = [...this.offlineForm.selectedHours].sort((a, b) => a - b);
-            const court = this.courts.find(ct => ct.id === this.offlineForm.courtId) || this.courts[0];
-            const total = this.offlineTotal();
-            const pType = this.offlineForm.paymentType;
-            const paid = pType === 'lunas' ? total : (pType === 'dp' ? Math.round(total * 0.5) : 0);
-            const status = pType === 'belum_bayar' ? 'menunggu_pembayaran' : 'dikonfirmasi';
-            const code = 'LB-' + this.offlineForm.date.replace(/-/g, '') + '-' + Math.floor(100 + Math.random() * 899);
+            if (this.offlineForm.selectedHours.some(hour => this.isHourUnavailableForForm(hour))) {
+                this.offlineError = this.offlineForm.selectedHours.some(hour => this.isHourPassedForForm(hour))
+                    ? 'Jam bermain yang dipilih sudah terlewat.'
+                    : 'Sebagian atau seluruh slot jam yang dipilih sudah terisi.';
+                return;
+            }
 
-            this.bookings.unshift({
-                id: 'bkg-off-' + Date.now(),
-                code,
-                customerId: 'offline',
-                customerName: this.offlineForm.customerName.trim(),
-                customerEmail: '-',
-                customerPhone: this.offlineForm.customerPhone.trim(),
-                courtId: court.id,
-                courtName: court.name,
-                date: this.offlineForm.date,
-                startHour: sorted[0],
-                endHour: sorted[sorted.length - 1] + 1,
-                totalPrice: total,
-                paidAmount: paid,
-                remainingAmount: Math.max(0, total - paid),
-                paymentScheme: pType === 'dp' ? 'dp' : 'lunas',
-                paymentStatus: pType,
-                status,
-                bookingSource: 'offline',
-                createdAt: new Date().toISOString(),
-            });
+            const sortedHours = [...this.offlineForm.selectedHours].sort((a, b) => a - b);
+            this.submittingOffline = true;
+            this.offlineError = '';
 
-            this.selectedCourtId = court.id;
-            this.selectedDate = this.offlineForm.date;
-            this.offlineModal = false;
-            this.successToast = `Booking offline ${code} untuk ${this.offlineForm.customerName} berhasil ditambahkan ke jadwal.`;
-            setTimeout(() => { this.successToast = ''; }, 4000);
+            try {
+                const response = await fetch('{{ route('admin.schedule.offline') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                    },
+                    body: JSON.stringify({
+                        court_id: Number(this.offlineForm.courtId),
+                        date: this.offlineForm.date,
+                        start_hour: sortedHours[0],
+                        end_hour: sortedHours[sortedHours.length - 1] + 1,
+                        customer_name: this.offlineForm.customerName.trim(),
+                        customer_phone: this.offlineForm.customerPhone.trim(),
+                        payment_type: this.offlineForm.paymentType,
+                    }),
+                });
+                const data = await response.json();
+
+                if (!response.ok) {
+                    this.offlineError = Object.values(data.errors || {})[0]?.[0]
+                        || data.message
+                        || 'Gagal menyimpan booking offline.';
+                    return;
+                }
+
+                this.bookings.unshift(data.booking);
+                this.offlineForm.selectedHours = [];
+                this.offlineForm.customerName = '';
+                this.offlineForm.customerPhone = '';
+                this.successToast = data.message;
+                window.setTimeout(() => { this.successToast = ''; }, 4000);
+            } catch (error) {
+                this.offlineError = 'Terjadi kesalahan koneksi.';
+            } finally {
+                this.submittingOffline = false;
+            }
         },
-
-        bookingLabel(s) {
-            return {
-                menunggu_pembayaran: 'Menunggu Pembayaran',
-                menunggu_verifikasi: 'Menunggu Verifikasi',
-                dikonfirmasi: 'Dikonfirmasi',
-                selesai: 'Selesai',
-                dibatalkan: 'Dibatalkan',
-            }[s] || s;
-        },
-
-        bookingBadgeClass(s) {
-            return {
-                menunggu_pembayaran: 'bg-[#FEF6E0] text-[#9A6E12] border-[#E8C872]',
-                menunggu_verifikasi: 'bg-[#EBF3F8] text-[#1D5477] border-[#BBD4E5]',
-                dikonfirmasi: 'bg-[#E7F3EC] text-[#114A2B] border-[#B4D8C1]',
-                selesai: 'bg-[#ECEEEB] text-[#455049] border-[#D1D6CF]',
-                dibatalkan: 'bg-[#FDECEC] text-[#A82828] border-[#F2BCBC]',
-            }[s] || 'bg-[#ECEEEB] text-[#455049] border-[#D1D6CF]';
-        },
-
-        paymentLabel(p) {
-            return { belum_bayar: 'Belum Bayar', dp: 'DP (50%)', lunas: 'Lunas' }[p] || 'Belum Bayar';
-        },
-
-        paymentBadgeClass(p) {
-            return {
-                belum_bayar: 'bg-[#FDECEC] text-[#A82828] border-[#F2BCBC]',
-                dp: 'bg-[#FEF6E0] text-[#9A6E12] border-[#E8C872]',
-                lunas: 'bg-[#E7F3EC] text-[#114A2B] border-[#B4D8C1]',
-            }[p] || 'bg-[#FDECEC] text-[#A82828] border-[#F2BCBC]';
-        }
     };
 }
 </script>

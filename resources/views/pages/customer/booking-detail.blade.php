@@ -26,9 +26,9 @@
             $currentIndex = $booking['status'] === 'dibatalkan' ? -1 : array_search($booking['status'], $statusOrder, true);
             $timeline = [
                 ['key' => 'dibuat', 'label' => 'Booking Dibuat', 'desc' => 'Reservasi berhasil dicatat oleh sistem'],
-                ['key' => 'menunggu_pembayaran', 'label' => 'Menunggu Pembayaran', 'desc' => 'Pilih skema DP 50% / Lunas & transfer ke rekening Hall GOR Badminton Lebah'],
-                ['key' => 'menunggu_verifikasi', 'label' => 'Bukti Dikirim', 'desc' => 'Menunggu verifikasi pembayaran oleh admin'],
-                ['key' => 'dikonfirmasi', 'label' => 'Booking Dikonfirmasi', 'desc' => 'Pembayaran telah diverifikasi & jadwal terkunci'],
+                ['key' => 'menunggu_pembayaran', 'label' => 'Menunggu Pembayaran', 'desc' => 'Selesaikan pembayaran lunas melalui Midtrans Snap dalam 15 menit'],
+                ['key' => 'menunggu_verifikasi', 'label' => 'Menunggu Konfirmasi', 'desc' => 'Pembayaran menunggu konfirmasi petugas'],
+                ['key' => 'dikonfirmasi', 'label' => 'Booking Dikonfirmasi', 'desc' => 'Pembayaran telah terkonfirmasi dan jadwal terkunci'],
                 ['key' => 'selesai', 'label' => 'Selesai', 'desc' => 'Sesi bermain telah selesai'],
             ];
             $paidAmount = (int) ($booking['paidAmount'] ?? 0);
@@ -40,6 +40,9 @@
             <div class="flex items-center gap-2">
                 <x-status-badge type="payment" :status="$booking['paymentStatus'] ?? 'belum_bayar'" />
                 <x-status-badge type="booking" :status="$booking['status']" />
+                <a href="{{ route('customer.history.receipt', $booking['id']) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 border border-[#CFD6CE] px-3 py-2 rounded-[3px] text-xs text-[#0B2B1A] hover:border-[#113D25]" style="font-weight: 700;">
+                    <x-icon name="printer" class="w-4 h-4" />Cetak / PDF
+                </a>
             </div>
         </div>
 
@@ -53,7 +56,7 @@
                     <x-icon name="calendar" class="w-4 h-4 text-[#113D25] mt-0.5 flex-shrink-0" />
                     <div>
                         <p class="text-[#526158] text-xs">Tanggal</p>
-                        <p style="font-weight: 600;" class="text-[#101D16] text-sm">{{ \App\Services\DummyDataService::formatDateIndo($booking['date']) }}</p>
+                        <p style="font-weight: 600;" class="text-[#101D16] text-sm">{{ \App\Services\GorService::formatDateIndo($booking['date']) }}</p>
                     </div>
                 </div>
                 <div class="flex items-start gap-3">
@@ -61,37 +64,31 @@
                     <div>
                         <p class="text-[#526158] text-xs">Waktu</p>
                         <p style="font-weight: 600;" class="text-[#101D16] text-sm tabular-nums">
-                            {{ \App\Services\DummyDataService::formatTime($booking['startHour']) }} – {{ \App\Services\DummyDataService::formatTime($booking['endHour']) }} WIB
+                            {{ \App\Services\GorService::formatTime($booking['startHour']) }} – {{ \App\Services\GorService::formatTime($booking['endHour']) }} WIB
                         </p>
                     </div>
                 </div>
             </div>
 
-            {{-- Rincian Pembayaran (DP vs Lunas) --}}
+            {{-- Rincian Pembayaran --}}
             <div class="bg-[#F6F5F0] border border-[#DCE1DB] rounded-[3px] p-4 space-y-2 text-sm">
                 <div class="flex justify-between">
                     <span class="text-[#526158]">Total Harga Sewa</span>
-                    <span class="text-[#101D16] tabular-nums" style="font-weight: 700;">{{ \App\Services\DummyDataService::formatCurrency($booking['totalPrice']) }}</span>
+                    <span class="text-[#101D16] tabular-nums" style="font-weight: 700;">{{ \App\Services\GorService::formatCurrency($booking['totalPrice']) }}</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-[#526158]">Nominal Sudah Dibayar ({{ ($booking['paymentScheme'] ?? 'lunas') === 'dp' ? 'DP 50%' : 'Lunas' }})</span>
-                    <span class="text-[#114A2B] tabular-nums" style="font-weight: 700;">{{ \App\Services\DummyDataService::formatCurrency($paidAmount) }}</span>
+                    <span class="text-[#526158]">Nominal Sudah Dibayar</span>
+                    <span class="text-[#114A2B] tabular-nums" style="font-weight: 700;">{{ \App\Services\GorService::formatCurrency($paidAmount) }}</span>
                 </div>
                 <hr class="border-[#DCE1DB]" />
                 <div class="flex justify-between items-baseline">
-                    <span class="text-[#101D16]" style="font-weight: 700;">Sisa Tagihan (Pelunasan di Lokasi)</span>
+                    <span class="text-[#101D16]" style="font-weight: 700;">Sisa Tagihan</span>
                     <span class="tabular-nums {{ $remainingAmount > 0 ? 'text-[#9A6E12]' : 'text-[#114A2B]' }}" style="font-weight: 800; font-size: 1.05rem;">
-                        {{ \App\Services\DummyDataService::formatCurrency($remainingAmount) }}
+                        {{ \App\Services\GorService::formatCurrency($remainingAmount) }}
                     </span>
                 </div>
             </div>
 
-            @if(($booking['paymentStatus'] ?? '') === 'dp' && $remainingAmount > 0 && $booking['status'] !== 'dibatalkan')
-                <div class="mt-4 bg-[#FEF6E0] border border-[#E8C872] rounded-[3px] p-3 text-xs text-[#7A5912] flex items-start gap-2">
-                    <x-icon name="info" class="w-4 h-4 flex-shrink-0 mt-0.5 text-[#B8861E]" />
-                    <span>Anda menggunakan skema <strong>DP 50%</strong>. Silakan lunasi sisa <strong>{{ \App\Services\DummyDataService::formatCurrency($remainingAmount) }}</strong> di kasir Hall GOR Badminton Lebah sebelum masuk lapangan.</span>
-                </div>
-            @endif
 
             @if(!empty($booking['adminNotes']))
                 <div class="mt-4 bg-[#FEF6E0] border border-[#E8C872] rounded-[3px] p-3 text-sm text-[#7A5912]">
@@ -145,24 +142,6 @@
             @endif
         </div>
 
-        {{-- Preview Status Bukti Bayar --}}
-        @if(!empty($booking['paymentProof']))
-            <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-6 mb-5">
-                <h3 class="text-[#101D16] mb-3 text-xs uppercase tracking-wider" style="font-weight: 800;">Bukti Pembayaran</h3>
-                <div class="bg-[#E7F3EC] border border-[#B4D8C1] rounded-[3px] p-4 flex items-center gap-3 mb-4">
-                    <x-icon name="check-circle" class="w-5 h-5 text-[#114A2B] flex-shrink-0" />
-                    <div>
-                        <p class="text-[#114A2B] text-sm" style="font-weight: 600;">Bukti pembayaran telah diunggah.</p>
-                        @if(!empty($booking['paymentProofLabel']))
-                            <p class="text-[#114A2B]/80 text-xs">{{ $booking['paymentProofLabel'] }}</p>
-                        @endif
-                    </div>
-                </div>
-                <div class="border border-[#DCE1DB] rounded-[3px] overflow-hidden bg-[#FAFAF8] p-2">
-                    <img src="{{ asset(ltrim($booking['paymentProof'], '/')) }}" alt="Bukti Pembayaran" class="w-full max-h-56 object-contain rounded-[2px]" />
-                </div>
-            </div>
-        @endif
 
         @if($booking['status'] === 'menunggu_pembayaran')
             <a href="{{ route('customer.payment', $booking['id']) }}"

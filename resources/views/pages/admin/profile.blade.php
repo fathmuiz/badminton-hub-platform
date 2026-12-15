@@ -6,8 +6,7 @@
 @php
     $userName = $currentUser['name'] ?? 'Admin Lebah Badminton';
     $userPhone = $currentUser['phone'] ?? '081234567890';
-    $userEmail = $currentUser['email'] ?? 'admin@lebahbadminton.id';
-    $isOwner = ($currentUser['role'] ?? 'admin') === 'owner';
+    $userEmail = $currentUser['email'] ?? 'admin.lebahbadminton@gmail.com';
     $initial = strtoupper(substr($userName, 0, 1));
 @endphp
 
@@ -15,15 +14,42 @@
      x-data="{
          name: @js($userName),
          phone: @js($userPhone),
+         savingProfile: false,
          saved: false,
+         profileError: '',
          pw: { current: '', next: '', confirm: '' },
+         savingPw: false,
          pwMsg: null,
-         saveProfile() {
+         async saveProfile() {
              if (!this.name.trim()) return;
-             this.saved = true;
-             setTimeout(() => this.saved = false, 2500);
+             this.savingProfile = true;
+             this.profileError = '';
+             try {
+                 const res = await fetch('{{ route('profile.update') }}', {
+                     method: 'PUT',
+                     headers: {
+                         'Content-Type': 'application/json',
+                         'Accept': 'application/json',
+                         'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                     },
+                     body: JSON.stringify({ name: this.name, phone: this.phone })
+                 });
+                 const data = await res.json();
+                 if (!res.ok) {
+                     this.profileError = Object.values(data.errors || {})[0]?.[0] || data.message || 'Gagal menyimpan profil.';
+                 } else {
+                     this.name = data.user.name;
+                     this.phone = data.user.phone;
+                     this.saved = true;
+                     setTimeout(() => this.saved = false, 2500);
+                 }
+             } catch (e) {
+                 this.profileError = 'Terjadi kesalahan koneksi.';
+             } finally {
+                 this.savingProfile = false;
+             }
          },
-         changePassword() {
+         async changePassword() {
              this.pwMsg = null;
              if (this.pw.next.length < 6) {
                  this.pwMsg = { type: 'error', text: 'Password baru minimal 6 karakter.' };
@@ -33,12 +59,38 @@
                  this.pwMsg = { type: 'error', text: 'Konfirmasi password baru tidak cocok.' };
                  return;
              }
-             this.pwMsg = { type: 'success', text: 'Password berhasil diperbarui (mode pratinjau).' };
-             this.pw = { current: '', next: '', confirm: '' };
+             this.savingPw = true;
+             try {
+                 const res = await fetch('{{ route('profile.password') }}', {
+                     method: 'PUT',
+                     headers: {
+                         'Content-Type': 'application/json',
+                         'Accept': 'application/json',
+                         'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                     },
+                     body: JSON.stringify({
+                         current_password: this.pw.current,
+                         password: this.pw.next,
+                         password_confirmation: this.pw.confirm
+                     })
+                 });
+                 const data = await res.json();
+                 if (!res.ok) {
+                     const msg = Object.values(data.errors || {})[0]?.[0] || data.message || 'Gagal memperbarui password.';
+                     this.pwMsg = { type: 'error', text: msg };
+                 } else {
+                     this.pwMsg = { type: 'success', text: data.message || 'Password berhasil diperbarui.' };
+                     this.pw = { current: '', next: '', confirm: '' };
+                 }
+             } catch (e) {
+                 this.pwMsg = { type: 'error', text: 'Terjadi kesalahan koneksi.' };
+             } finally {
+                 this.savingPw = false;
+             }
          }
      }">
     <h1 class="text-[#101D16] mb-6 tracking-tight" style="font-weight: 800; font-size: 1.65rem;">
-        Profil {{ $isOwner ? 'Owner' : 'Admin' }}
+        Profil Admin
     </h1>
 
     <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-6 mb-5 text-center">
@@ -50,7 +102,7 @@
         <h2 style="font-weight: 700;" class="text-[#101D16]" x-text="name">{{ $userName }}</h2>
         <p class="text-[#526158] text-sm">{{ $userEmail }}</p>
         <span class="inline-flex items-center gap-1 mt-2.5 px-2.5 py-0.5 bg-[#0B2B1A] text-[#E8BC52] rounded-[2px] text-[11px] uppercase tracking-wider" style="font-weight: 700;">
-            <x-icon name="shield" class="w-3 h-3" />{{ $isOwner ? 'Owner GOR' : 'Administrator' }}
+            <x-icon name="shield" class="w-3 h-3" />Administrator
         </span>
     </div>
 
@@ -81,9 +133,10 @@
                            class="w-full pl-9 pr-3.5 py-2.5 bg-[#ECEEEB] border border-[#DCE1DB] rounded-[3px] text-[#526158] cursor-not-allowed text-sm" />
                 </div>
             </div>
-            <button type="submit"
+            <p x-show="profileError" x-cloak x-text="profileError" class="text-xs text-[#A82828]"></p>
+            <button type="submit" :disabled="savingProfile"
                     :class="saved ? 'bg-[#166534] text-white' : 'bg-[#0B2B1A] text-[#F6EBD0] hover:bg-[#14452B]'"
-                    class="w-full py-3 rounded-[3px] transition-colors flex items-center justify-center gap-2 text-xs uppercase tracking-wider"
+                    class="w-full py-3 rounded-[3px] transition-colors flex items-center justify-center gap-2 text-xs uppercase tracking-wider disabled:opacity-60"
                     style="font-weight: 700;">
                 <template x-if="saved">
                     <span class="inline-flex items-center gap-2"><x-icon name="check-circle" class="w-4 h-4" />Tersimpan</span>

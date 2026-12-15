@@ -4,16 +4,12 @@
 
 @section('content')
 @php
-    $bookingsCol = collect($bookings);
-    $todayBookings = $bookingsCol->where('date', $todayDate);
-    $pendingVerification = $bookingsCol->where('status', 'menunggu_verifikasi')->values();
-    $monthlyRevenue = $bookingsCol
-        ->whereIn('status', ['dikonfirmasi', 'selesai'])
-        ->sum('paidAmount');
-    $recentBookings = $bookingsCol->take(6)->values();
-    $totalSlotsToday = max(1, count($courts) * count($timeSlots));
-    $bookedHoursToday = $todayBookings->where('status', '!=', 'dibatalkan')->sum(fn($b) => max(1, (int)$b['endHour'] - (int)$b['startHour']));
-    $occupancyPct = min(100, max(68, (int) round(($bookedHoursToday / $totalSlotsToday) * 100)));
+    $pendingVerification = collect($pendingVerificationBookings);
+    $recentBookings = collect($recentBookings);
+    $pendingVerificationCount = (int) ($pendingVerificationCount ?? 0);
+    $todayBookingCount = (int) ($summary['todayBookingCount'] ?? 0);
+    $monthlyRevenue = (int) ($summary['monthlyRevenue'] ?? 0);
+    $occupancyPct = (int) ($summary['occupancyPct'] ?? 0);
 @endphp
 
 <div x-data="adminDashboardChart({ analytics: @js($analytics) })" x-init="initChart()">
@@ -24,7 +20,7 @@
         </div>
         <div class="inline-flex items-center gap-2 bg-white border border-[#DCE1DB] px-3 py-1.5 rounded-[3px] text-xs text-[#526158]">
             <span class="w-2 h-2 rounded-full bg-[#16803C]"></span>
-            <span>{{ \App\Services\DummyDataService::formatDateIndo($todayDate) }}</span>
+            <span>{{ \App\Services\GorService::formatDateIndo($todayDate) }}</span>
         </div>
     </div>
 
@@ -37,20 +33,20 @@
                 </div>
                 <span class="text-[11px] text-[#526158] uppercase tracking-wider" style="font-weight: 600;">Hari Ini</span>
             </div>
-            <p style="font-weight: 800; font-size: 1.75rem;" class="text-[#101D16] mb-1 tabular-nums">{{ $todayBookings->count() }}</p>
+            <p style="font-weight: 800; font-size: 1.75rem;" class="text-[#101D16] mb-1 tabular-nums">{{ $todayBookingCount }}</p>
             <p class="text-[#526158] text-xs uppercase tracking-wider" style="font-weight: 600;">Booking Hari Ini</p>
         </div>
 
-        <div class="bg-white border rounded-[3px] p-5 {{ $pendingVerification->count() > 0 ? 'border-[#D9A736] border-l-4 border-l-[#D9A736]' : 'border-[#DCE1DB]' }}">
+        <div class="bg-white border rounded-[3px] p-5 {{ $pendingVerificationCount > 0 ? 'border-[#D9A736] border-l-4 border-l-[#D9A736]' : 'border-[#DCE1DB]' }}">
             <div class="flex items-center justify-between mb-3">
                 <div class="w-9 h-9 rounded-[2px] flex items-center justify-center bg-[#FEF6E0]">
                     <x-icon name="credit-card" class="w-5 h-5 text-[#9A6E12]" />
                 </div>
-                @if($pendingVerification->count() > 0)
+                @if($pendingVerificationCount > 0)
                     <span class="text-[11px] uppercase tracking-wider px-2 py-0.5 bg-[#FEF6E0] border border-[#E8C872] text-[#9A6E12] rounded-[2px]" style="font-weight: 700;">Perlu Aksi</span>
                 @endif
             </div>
-            <p style="font-weight: 800; font-size: 1.75rem;" class="text-[#101D16] mb-1 tabular-nums">{{ $pendingVerification->count() }}</p>
+            <p style="font-weight: 800; font-size: 1.75rem;" class="text-[#101D16] mb-1 tabular-nums">{{ $pendingVerificationCount }}</p>
             <p class="text-[#526158] text-xs uppercase tracking-wider" style="font-weight: 600;">Menunggu Verifikasi</p>
         </div>
 
@@ -59,9 +55,9 @@
                 <div class="w-9 h-9 rounded-[2px] flex items-center justify-center bg-[#E7F3EC]">
                     <x-icon name="trending-up" class="w-5 h-5 text-[#114A2B]" />
                 </div>
-                <span class="text-[11px] text-[#114A2B] uppercase tracking-wider" style="font-weight: 700;">Masuk (DP+Lunas)</span>
+                <span class="text-[11px] text-[#114A2B] uppercase tracking-wider" style="font-weight: 700;">Uang Masuk</span>
             </div>
-            <p style="font-weight: 800; font-size: 1.25rem;" class="text-[#101D16] mb-1 tabular-nums">{{ \App\Services\DummyDataService::formatCurrency(55900000 + $monthlyRevenue) }}</p>
+            <p style="font-weight: 800; font-size: 1.25rem;" class="text-[#101D16] mb-1 tabular-nums">{{ \App\Services\GorService::formatCurrency($monthlyRevenue) }}</p>
             <p class="text-[#526158] text-xs uppercase tracking-wider" style="font-weight: 600;">Pendapatan Bulan Ini</p>
         </div>
 
@@ -126,13 +122,13 @@
                         <a href="{{ route('admin.bookings') }}" class="block p-3 bg-[#FEF6E0] rounded-[3px] border border-[#E8C872] hover:border-[#B8861E] transition-colors">
                             <div class="flex items-center justify-between gap-2">
                                 <p style="font-weight: 700;" class="text-[#101D16] text-sm">{{ $b['customerName'] }}</p>
-                                <x-status-badge type="payment" :status="$b['paymentStatus'] ?? 'dp'" />
+                                <x-status-badge type="payment" :status="$b['paymentStatus'] ?? 'belum_bayar'" />
                             </div>
                             <p class="text-[#526158] text-xs tabular-nums mt-0.5">
-                                {{ $b['courtName'] }} • {{ \App\Services\DummyDataService::formatTime($b['startHour']) }}–{{ \App\Services\DummyDataService::formatTime($b['endHour']) }} WIB
+                                {{ $b['courtName'] }} • {{ \App\Services\GorService::formatTime($b['startHour']) }}–{{ \App\Services\GorService::formatTime($b['endHour']) }} WIB
                             </p>
                             <p class="text-[#0B2B1A] text-xs mt-1 tabular-nums" style="font-weight: 700;">
-                                Transfer: {{ \App\Services\DummyDataService::formatCurrency($b['paidAmount'] ?? $b['totalPrice']) }}
+                                Transfer: {{ \App\Services\GorService::formatCurrency($b['paidAmount'] ?? $b['totalPrice']) }}
                             </p>
                         </a>
                     @endforeach
@@ -141,43 +137,47 @@
         </div>
     </div>
 
-    {{-- Panel Analisis Jam Sepi & Ide Promo --}}
+    {{-- Jadwal Bermain Hari Ini --}}
     <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-6 mb-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[#ECEEEB]">
             <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-[2px] bg-[#FEF6E0] border border-[#E8C872] flex items-center justify-center">
-                    <x-icon name="sparkles" class="w-4 h-4 text-[#B8861E]" />
+                <div class="w-8 h-8 rounded-[2px] bg-[#E7F3EC] border border-[#B4D8C1] flex items-center justify-center">
+                    <x-icon name="calendar" class="w-4 h-4 text-[#114A2B]" />
                 </div>
                 <div>
-                    <h2 style="font-weight: 800;" class="text-[#101D16] text-xs uppercase tracking-wider">Analisis Jam Sepi &amp; Ide Promo</h2>
-                    <p class="text-xs text-[#526158]">Slot jam dengan tingkat okupansi terendah untuk membantu owner menentukan tarif khusus / promo.</p>
+                    <h2 style="font-weight: 800;" class="text-[#101D16] text-xs uppercase tracking-wider">Jadwal Bermain Hari Ini</h2>
+                    <p class="text-xs text-[#526158]">3 lapangan (Merah, Hijau, Biru) • Tarif flat Rp 55.000/jam.</p>
                 </div>
             </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] bg-[#0B2B1A] text-[#E8BC52] text-[11px] uppercase tracking-wider self-start" style="font-weight: 700;">
-                <x-icon name="tag" class="w-3 h-3" />Rekomendasi Owner
+            <span class="inline-flex items-center px-2.5 py-1 rounded-[2px] bg-[#E7F3EC] text-[#114A2B] border border-[#B4D8C1] text-[11px] uppercase tracking-wider self-start" style="font-weight: 700;">
+                {{ $todayScheduleBookings->count() }} booking aktif
             </span>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            @foreach($analytics['quiet_hours'] as $item)
-                <div class="p-4 bg-[#FAFAF8] border border-[#DCE1DB] rounded-[3px] flex flex-col justify-between gap-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <x-icon name="clock" class="w-4 h-4 text-[#113D25]" />
-                            <span class="text-[#101D16] text-sm tabular-nums" style="font-weight: 800;">{{ $item['slot'] }}</span>
+        @if($todayScheduleBookings->isEmpty())
+            <div class="rounded-[3px] border border-dashed border-[#DCE1DB] bg-[#FAFAF8] px-4 py-8 text-center">
+                <x-icon name="calendar" class="w-6 h-6 text-[#9AA59D] mx-auto mb-2" />
+                <p class="text-[#101D16] text-sm" style="font-weight: 700;">Tidak ada jadwal bermain untuk sisa hari ini.</p>
+                <p class="text-[#526158] text-xs mt-1">Booking lunas yang dikonfirmasi akan muncul di sini.</p>
+            </div>
+        @else
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                @foreach($todayScheduleBookings as $booking)
+                    <div class="p-4 bg-[#FAFAF8] border border-[#DCE1DB] rounded-[3px] flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-[#101D16] text-sm truncate" style="font-weight: 800;">{{ $booking->customer_name }}</p>
+                            <p class="text-[#526158] text-xs mt-1">{{ $booking->court_name }}</p>
+                            <p class="text-[#113D25] text-sm tabular-nums mt-2" style="font-weight: 700;">
+                                {{ \App\Services\GorService::formatTime($booking->start_hour) }}–{{ \App\Services\GorService::formatTime($booking->end_hour) }} WIB
+                            </p>
                         </div>
-                        <span class="px-2 py-0.5 rounded-[2px] bg-[#FEF6E0] text-[#9A6E12] border border-[#E8C872] text-[11px] uppercase tracking-wide" style="font-weight: 700;">
-                            Jam Sepi — Rekomendasi Promo
+                        <span class="shrink-0 px-2 py-0.5 rounded-[2px] {{ $booking->start_hour <= $currentHour ? 'bg-[#E7F3EC] text-[#114A2B] border border-[#B4D8C1]' : 'bg-[#EBF3F8] text-[#1D5477] border border-[#C7DCE8]' }} text-[10px] uppercase tracking-wide" style="font-weight: 700;">
+                            {{ $booking->start_hour <= $currentHour ? 'Sedang bermain' : 'Akan bermain' }}
                         </span>
                     </div>
-                    <p class="text-xs text-[#526158] leading-relaxed">{{ $item['promoIdea'] }}</p>
-                    <div class="flex items-center justify-between pt-2 border-t border-[#ECEEEB] text-xs">
-                        <span class="text-[#526158]">Okupansi Rata-rata</span>
-                        <span class="text-[#A82828] tabular-nums" style="font-weight: 800;">{{ $item['occupancy'] }}% terisi</span>
-                    </div>
-                </div>
-            @endforeach
-        </div>
+                @endforeach
+            </div>
+        @endif
     </div>
 
     {{-- Recent bookings table --}}
@@ -204,10 +204,10 @@
                             <td class="px-4 py-3 text-sm text-[#101D16]" style="font-weight: 600;">{{ $b['customerName'] }}</td>
                             <td class="px-4 py-3 text-sm text-[#526158]">{{ $b['courtName'] }}</td>
                             <td class="px-4 py-3 text-sm text-[#526158] tabular-nums">
-                                {{ $b['date'] }} {{ \App\Services\DummyDataService::formatTime($b['startHour']) }}–{{ \App\Services\DummyDataService::formatTime($b['endHour']) }}
+                                {{ $b['date'] }} {{ \App\Services\GorService::formatTime($b['startHour']) }}–{{ \App\Services\GorService::formatTime($b['endHour']) }}
                             </td>
                             <td class="px-4 py-3 text-sm text-[#0B2B1A] tabular-nums" style="font-weight: 700;">
-                                {{ \App\Services\DummyDataService::formatCurrency($b['totalPrice']) }}
+                                {{ \App\Services\GorService::formatCurrency($b['totalPrice']) }}
                             </td>
                             <td class="px-4 py-3">
                                 <x-status-badge type="payment" :status="$b['paymentStatus'] ?? 'belum_bayar'" />

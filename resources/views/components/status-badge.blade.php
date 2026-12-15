@@ -14,7 +14,6 @@
 
     $paymentConfigs = [
         'belum_bayar' => ['label' => 'Belum Bayar', 'class' => 'bg-[#FDECEC] text-[#A82828] border-[#F2BCBC]'],
-        'dp' => ['label' => 'DP (50%)', 'class' => 'bg-[#FEF6E0] text-[#9A6E12] border-[#E8C872]'],
         'lunas' => ['label' => 'Lunas', 'class' => 'bg-[#E7F3EC] text-[#114A2B] border-[#B4D8C1]'],
     ];
 

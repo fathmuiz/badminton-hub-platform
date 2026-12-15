@@ -6,8 +6,11 @@
 <div x-data="adminBookingsManager(@js($bookings))">
     <div class="mb-6">
         <h1 style="font-weight: 800; font-size: 1.65rem;" class="text-[#101D16] tracking-tight">Data Booking</h1>
-        <p class="text-[#526158] text-sm">Kelola, verifikasi bukti transfer, dan catat pelunasan booking DP pelanggan.</p>
+        <p class="text-[#526158] text-sm">Kelola booking dan konfirmasi pembayaran lunas melalui QRIS atau Tunai Kasir.</p>
     </div>
+
+    <div x-show="quickActionMessage" x-cloak class="bg-[#E7F3EC] border border-[#B4D8C1] rounded-[3px] p-3 mb-4 text-[#114A2B] text-sm" x-text="quickActionMessage"></div>
+    <div x-show="quickActionError" x-cloak class="bg-[#FDECEC] border border-[#F2BCBC] rounded-[3px] p-3 mb-4 text-[#A82828] text-sm" x-text="quickActionError"></div>
 
     {{-- Filters --}}
     <div class="flex flex-wrap gap-3 mb-5">
@@ -29,7 +32,6 @@
                 class="px-3.5 py-2.5 bg-white border border-[#CFD6CE] rounded-[3px] focus:outline-none focus:border-[#113D25] text-[#101D16] text-sm">
             <option value="">Semua Status Pembayaran</option>
             <option value="belum_bayar">Belum Bayar</option>
-            <option value="dp">DP (50%)</option>
             <option value="lunas">Lunas</option>
         </select>
         <select x-model="filterCourt"
@@ -74,18 +76,49 @@
                                       class="inline-flex items-center px-2 py-0.5 rounded-[2px] text-[11px] tracking-wide uppercase border whitespace-nowrap"
                                       style="font-weight: 700;"
                                       x-text="paymentLabel(b.paymentStatus)"></span>
+                                <template x-if="b.paymentMethod">
+                                    <p class="text-[10px] text-[#526158] mt-1" x-text="paymentMethodLabel(b.paymentMethod)"></p>
+                                </template>
                             </td>
                             <td class="px-4 py-3">
-                                <span :class="bookingBadgeClass(b.status)"
-                                      class="inline-flex items-center px-2 py-0.5 rounded-[2px] text-[11px] tracking-wide uppercase border whitespace-nowrap"
-                                      style="font-weight: 700;"
-                                      x-text="bookingLabel(b.status)"></span>
+                                <div class="flex flex-col items-start gap-1.5">
+                                    <span :class="bookingBadgeClass(b.status)"
+                                          class="inline-flex items-center px-2 py-0.5 rounded-[2px] text-[11px] tracking-wide uppercase border whitespace-nowrap"
+                                          style="font-weight: 700;"
+                                          x-text="bookingLabel(b.status)"></span>
+                                    <template x-if="b.locksSlot">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-[2px] text-[10px] border border-[#E8C872] bg-[#FEF6E0] text-[#7A5912] whitespace-nowrap" style="font-weight: 700;">Mengunci slot</span>
+                                    </template>
+                                    <template x-if="!b.locksSlot">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-[2px] text-[10px] border border-[#CFD6CE] bg-[#ECEEEB] text-[#526158] whitespace-nowrap" style="font-weight: 700;">Tidak mengunci slot</span>
+                                    </template>
+                                    <template x-if="b.isOverdueUnpaid">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-[2px] text-[10px] border border-[#E8C872] bg-[#FEF6E0] text-[#7A5912] whitespace-nowrap" style="font-weight: 700;">
+                                            Lewat Jadwal - Belum Lunas
+                                        </span>
+                                    </template>
+                                </div>
                             </td>
                             <td class="px-4 py-3">
-                                <button type="button" @click="openDetail(b)"
-                                        class="flex items-center gap-1 text-[#113D25] text-xs hover:underline" style="font-weight: 700;">
-                                    <x-icon name="eye" class="w-3.5 h-3.5" />Detail
-                                </button>
+                                <div class="flex flex-col items-start gap-2">
+                                    <button type="button" @click="openDetail(b)"
+                                            class="flex items-center gap-1 text-[#113D25] text-xs hover:underline" style="font-weight: 700;">
+                                        <x-icon name="eye" class="w-3.5 h-3.5" />Detail
+                                    </button>
+                                    <template x-if="b.status === 'dikonfirmasi' && b.paymentStatus === 'lunas'">
+                                        <button type="button" :disabled="processingAction" @click="markCompleted(b)"
+                                                class="px-2.5 py-1 bg-[#0B2B1A] text-[#F6EBD0] rounded-[3px] text-[11px] hover:bg-[#14452B] disabled:opacity-60" style="font-weight: 700;">
+                                            Selesai
+                                        </button>
+                                    </template>
+
+                                    <template x-if="b.status !== 'selesai' && b.status !== 'dibatalkan'">
+                                        <button type="button" :disabled="processingAction" @click="cancelBooking(b)"
+                                                class="px-2.5 py-1 border border-[#F2BCBC] text-[#A82828] rounded-[3px] text-[11px] hover:bg-[#FDECEC] disabled:opacity-60" style="font-weight: 700;">
+                                            Batalkan / No-Show
+                                        </button>
+                                    </template>
+                                </div>
                             </td>
                         </tr>
                     </template>
@@ -97,7 +130,7 @@
         </div>
     </div>
 
-    {{-- Modal Detail + Preview Bukti Transfer + Terima/Tolak + Catat Pelunasan --}}
+    {{-- Modal Detail Pembayaran dan Konfirmasi --}}
     <div x-show="selectedBooking !== null" x-cloak class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
         <div class="bg-white border border-[#DCE1DB] rounded-[3px] w-full max-w-lg max-h-[90vh] overflow-y-auto" @click.outside="selectedBooking = null">
             <div class="flex items-center justify-between p-5 border-b border-[#ECEEEB]">
@@ -141,6 +174,10 @@
                             <span style="font-weight: 800;" :class="(selectedBooking.remainingAmount || 0) > 0 ? 'text-[#9A6E12]' : 'text-[#114A2B]'"
                                   class="tabular-nums" x-text="window.formatRupiah(selectedBooking.remainingAmount || 0)"></span>
                         </div>
+                        <div class="flex justify-between">
+                            <span class="text-[#526158]">Metode Pembayaran</span>
+                            <span style="font-weight: 600;" class="text-[#101D16]" x-text="paymentMethodLabel(selectedBooking.paymentMethod)"></span>
+                        </div>
                     </div>
 
                     <div class="flex items-center justify-between gap-2">
@@ -155,20 +192,13 @@
                         </div>
                     </div>
 
-                    {{-- Preview Bukti Transfer --}}
-                    <template x-if="selectedBooking.paymentProof">
-                        <div class="border border-[#DCE1DB] rounded-[3px] p-3 bg-[#FAFAF8]">
-                            <p class="text-xs uppercase tracking-wider text-[#101D16] mb-2" style="font-weight: 700;">Preview Bukti Transfer</p>
-                            <img :src="selectedBooking.paymentProof" alt="Bukti Transfer" class="w-full max-h-52 object-contain rounded-[2px] border border-[#ECEEEB] bg-white mb-2" />
-                            <p class="text-xs text-[#114A2B]" style="font-weight: 600;" x-text="selectedBooking.paymentProofLabel || 'Bukti pembayaran terunggah'"></p>
-                        </div>
-                    </template>
-
-                    <template x-if="!selectedBooking.paymentProof">
-                        <div class="bg-[#F6F5F0] border border-[#DCE1DB] rounded-[3px] p-3 text-xs text-[#526158]">
-                            Belum ada gambar bukti transfer yang diunggah (atau pembayaran tunai di kasir).
-                        </div>
-                    </template>
+                    <a :href="'{{ url('/admin/bookings') }}/' + selectedBooking.id + '/receipt'" target="_blank" rel="noopener"
+                       class="inline-flex items-center gap-2 border border-[#CFD6CE] px-3.5 py-2 rounded-[3px] text-xs text-[#0B2B1A] hover:border-[#113D25]" style="font-weight: 700;">
+                        <x-icon name="printer" class="w-4 h-4" />Cetak Bukti / PDF
+                    </a>
+                    <div class="bg-[#F6F5F0] border border-[#DCE1DB] rounded-[3px] p-3 text-xs text-[#526158]">
+                        Pembayaran dikonfirmasi admin/kasir berdasarkan transaksi QRIS atau tunai. Bukti foto tidak diperlukan.
+                    </div>
 
                     <template x-if="selectedBooking.adminNotes">
                         <div class="bg-[#FEF6E0] border border-[#E8C872] rounded-[3px] p-3">
@@ -176,20 +206,6 @@
                         </div>
                     </template>
 
-                    {{-- Tombol Catat Pelunasan (DP -> Lunas) --}}
-                    <template x-if="selectedBooking.paymentStatus === 'dp' && selectedBooking.status !== 'dibatalkan'">
-                        <div class="bg-[#FEF6E0] border border-[#E8C872] rounded-[3px] p-3.5 flex items-center justify-between gap-3">
-                            <div>
-                                <p class="text-xs text-[#0B2B1A]" style="font-weight: 700;">Pelunasan di Lokasi (DP → Lunas)</p>
-                                <p class="text-xs text-[#7A5912] tabular-nums" x-text="'Sisa tagihan: ' + window.formatRupiah(selectedBooking.remainingAmount)"></p>
-                            </div>
-                            <button type="button" @click="recordSettlement()"
-                                    class="px-3.5 py-2 bg-[#113D25] text-[#F6EBD0] rounded-[3px] hover:bg-[#0B2B1A] text-xs uppercase tracking-wider flex-shrink-0"
-                                    style="font-weight: 700;">
-                                Catat Pelunasan
-                            </button>
-                        </div>
-                    </template>
 
                     {{-- Tombol Verifikasi Terima / Tolak --}}
                     <template x-if="selectedBooking.status === 'menunggu_verifikasi'">
@@ -200,17 +216,30 @@
                                           class="w-full px-3.5 py-2.5 bg-[#FAFAF8] border border-[#CFD6CE] rounded-[3px] focus:outline-none focus:border-[#113D25] focus:bg-white resize-none text-sm"></textarea>
                             </div>
                             <div class="flex gap-2.5">
-                                <button type="button" @click="verifyAction('reject')"
-                                        class="flex-1 flex items-center justify-center gap-2 py-2.5 bg-[#FDECEC] border border-[#F2BCBC] text-[#A82828] rounded-[3px] hover:bg-[#FADADA] transition-colors text-sm" style="font-weight: 700;">
+                                <button type="button" :disabled="processingAction" @click="verifyAction('reject')"
+                                        class="flex-1 flex items-center justify-center gap-2 py-2.5 bg-[#FDECEC] border border-[#F2BCBC] text-[#A82828] rounded-[3px] hover:bg-[#FADADA] transition-colors text-sm disabled:opacity-60" style="font-weight: 700;">
                                     <x-icon name="x-circle" class="w-4 h-4" />Tolak
                                 </button>
-                                <button type="button" @click="verifyAction('approve')"
-                                        class="flex-1 flex items-center justify-center gap-2 py-2.5 bg-[#0B2B1A] text-[#F6EBD0] rounded-[3px] hover:bg-[#14452B] transition-colors text-sm" style="font-weight: 700;">
+                                <button type="button" :disabled="processingAction" @click="verifyAction('approve')"
+                                        class="flex-1 flex items-center justify-center gap-2 py-2.5 bg-[#0B2B1A] text-[#F6EBD0] rounded-[3px] hover:bg-[#14452B] transition-colors text-sm disabled:opacity-60" style="font-weight: 700;">
                                     <x-icon name="check-circle" class="w-4 h-4" />Terima
                                 </button>
                             </div>
                         </div>
                     </template>
+
+                    {{-- Tandai Selesai --}}
+                    <template x-if="selectedBooking.status === 'dikonfirmasi' && selectedBooking.paymentStatus === 'lunas'">
+                        <div class="pt-1">
+                            <button type="button" :disabled="processingAction" @click="markCompleted()"
+                                    class="w-full py-2.5 border border-[#0B2B1A] text-[#0B2B1A] rounded-[3px] hover:bg-[#0B2B1A] hover:text-[#F6EBD0] transition-colors text-xs uppercase tracking-wider disabled:opacity-60"
+                                    style="font-weight: 700;">
+                                Tandai Sesi Bermain Selesai
+                            </button>
+                        </div>
+                    </template>
+
+                    <p x-show="actionError" x-cloak x-text="actionError" class="text-xs text-[#A82828]"></p>
                 </div>
             </template>
         </div>
@@ -221,6 +250,7 @@
 @push('scripts')
 <script>
 function adminBookingsManager(initialBookings) {
+    const csrf = document.querySelector('meta[name=csrf-token]').content;
     return {
         bookings: initialBookings,
         search: '',
@@ -229,6 +259,10 @@ function adminBookingsManager(initialBookings) {
         filterCourt: '',
         selectedBooking: null,
         adminNotes: '',
+        processingAction: false,
+        actionError: '',
+        quickActionMessage: '',
+        quickActionError: '',
 
         uniqueCourts() {
             return [...new Set(this.bookings.map(b => b.courtName))];
@@ -248,38 +282,100 @@ function adminBookingsManager(initialBookings) {
         openDetail(booking) {
             this.selectedBooking = booking;
             this.adminNotes = '';
+            this.actionError = '';
         },
 
-        syncSidebarBadge() {
-            const count = this.bookings.filter(b => b.status === 'menunggu_verifikasi').length;
-            this.$dispatch('pending-count-updated', { count });
+        syncSidebarBadge(count = null) {
+            const finalCount = count !== null ? count : this.bookings.filter(b => b.status === 'menunggu_verifikasi').length;
+            this.$dispatch('pending-count-updated', { count: finalCount });
         },
 
-        verifyAction(action) {
-            if (!this.selectedBooking) return;
-            const target = this.bookings.find(b => b.id === this.selectedBooking.id);
-            if (!target) return;
-            if (action === 'approve') {
-                target.status = 'dikonfirmasi';
-            } else {
-                target.status = 'dibatalkan';
-                if (this.adminNotes.trim()) target.adminNotes = this.adminNotes.trim();
+        replaceBooking(updated) {
+            const idx = this.bookings.findIndex(b => b.id === updated.id);
+            if (idx !== -1) this.bookings[idx] = updated;
+        },
+
+        async postBookingAction(bookingId, action) {
+            const res = await fetch(`/admin/bookings/${bookingId}/${action}`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(Object.values(data.errors || {})[0]?.[0] || data.message || 'Gagal memproses booking.');
             }
-            this.syncSidebarBadge();
-            this.selectedBooking = null;
+            return data;
         },
 
-        recordSettlement() {
+        async verifyAction(action) {
             if (!this.selectedBooking) return;
-            const target = this.bookings.find(b => b.id === this.selectedBooking.id);
-            if (!target) return;
-            target.paymentStatus = 'lunas';
-            target.paidAmount = target.totalPrice;
-            target.remainingAmount = 0;
-            target.status = 'dikonfirmasi';
-            target.adminNotes = 'Pelunasan sisa DP telah dicatat oleh admin.';
-            this.selectedBooking = { ...target };
-            this.syncSidebarBadge();
+            this.processingAction = true;
+            this.actionError = '';
+            try {
+                const res = await fetch(`/admin/bookings/${this.selectedBooking.id}/verify`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf
+                    },
+                    body: JSON.stringify({ action, admin_notes: this.adminNotes.trim() })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    this.actionError = Object.values(data.errors || {})[0]?.[0] || data.message || 'Gagal memproses verifikasi.';
+                } else {
+                    this.replaceBooking(data.booking);
+                    this.syncSidebarBadge(data.pendingCount);
+                    this.selectedBooking = null;
+                }
+            } catch (e) {
+                this.actionError = 'Terjadi kesalahan koneksi.';
+            } finally {
+                this.processingAction = false;
+            }
+        },
+
+
+        async markCompleted(booking = this.selectedBooking) {
+            if (!booking) return;
+            this.processingAction = true;
+            this.actionError = '';
+            this.quickActionError = '';
+            this.quickActionMessage = '';
+            try {
+                const data = await this.postBookingAction(booking.id, 'complete');
+                this.replaceBooking(data.booking);
+                if (this.selectedBooking?.id === booking.id) this.selectedBooking = { ...data.booking };
+                this.syncSidebarBadge(data.pendingCount);
+                this.quickActionMessage = data.message;
+            } catch (e) {
+                const message = e.message || 'Terjadi kesalahan koneksi.';
+                if (this.selectedBooking?.id === booking.id) this.actionError = message;
+                else this.quickActionError = message;
+            } finally {
+                this.processingAction = false;
+            }
+        },
+
+
+        async cancelBooking(booking) {
+            if (!booking || !window.confirm(`Batalkan booking ${booking.code} atau tandai sebagai No-Show?`)) return;
+            this.processingAction = true;
+            this.actionError = '';
+            this.quickActionError = '';
+            this.quickActionMessage = '';
+            try {
+                const data = await this.postBookingAction(booking.id, 'cancel');
+                this.replaceBooking(data.booking);
+                if (this.selectedBooking?.id === booking.id) this.selectedBooking = { ...data.booking };
+                this.syncSidebarBadge(data.pendingCount);
+                this.quickActionMessage = data.message;
+            } catch (e) {
+                this.quickActionError = e.message || 'Terjadi kesalahan koneksi.';
+            } finally {
+                this.processingAction = false;
+            }
         },
 
         bookingLabel(s) {
@@ -303,13 +399,20 @@ function adminBookingsManager(initialBookings) {
         },
 
         paymentLabel(p) {
-            return { belum_bayar: 'Belum Bayar', dp: 'DP (50%)', lunas: 'Lunas' }[p] || 'Belum Bayar';
+            return { belum_bayar: 'Belum Bayar', lunas: 'Lunas' }[p] || 'Belum Bayar';
+        },
+
+        paymentMethodLabel(method) {
+            return {
+                qris: 'QRIS',
+                cash: 'Tunai Kasir',
+                manual_transfer: 'Transfer Manual (riwayat lama)',
+            }[method] || 'Belum dipilih';
         },
 
         paymentBadgeClass(p) {
             return {
                 belum_bayar: 'bg-[#FDECEC] text-[#A82828] border-[#F2BCBC]',
-                dp: 'bg-[#FEF6E0] text-[#9A6E12] border-[#E8C872]',
                 lunas: 'bg-[#E7F3EC] text-[#114A2B] border-[#B4D8C1]',
             }[p] || 'bg-[#FDECEC] text-[#A82828] border-[#F2BCBC]';
         }
