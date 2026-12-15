@@ -73,7 +73,7 @@ class Court extends Model
             }
 
             if ($this->publicImageExists($image)) {
-                return '/' . ltrim($image, '/');
+                return '/'.ltrim($image, '/');
             }
         }
 

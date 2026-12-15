@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'provider_order_id',
     'provider_transaction_id',
     'qris_payload',
-    'proof_path',
     'expires_at',
     'paid_at',
     'verified_by',
@@ -25,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class PaymentTransaction extends Model
 {
+    protected $hidden = ['proof_path'];
+
     /**
      * @return array<string, string>
      */

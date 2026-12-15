@@ -32,7 +32,7 @@ class BookingService
             ->where('status', BookingStatus::Dikonfirmasi->value)
             ->where('payment_status', PaymentStatus::Lunas->value)
             ->where(function ($query) use ($cutoff): void {
-                $query->where('date', '<', $cutoff->toDateString())
+                $query->whereDate('date', '<', $cutoff->toDateString())
                     ->orWhere(function ($query) use ($cutoff): void {
                         $query->whereDate('date', $cutoff->toDateString())
                             ->where('end_hour', '<=', $cutoff->hour);
@@ -113,13 +113,22 @@ class BookingService
         $compactDate = str_replace('-', '', $date);
         $prefix = "LB-{$compactDate}-";
 
-        $existingCount = Booking::query()
+        $existingCodes = Booking::query()
             ->where('code', 'like', "{$prefix}%")
-            ->count();
+            ->lockForUpdate()
+            ->pluck('code');
 
-        $sequence = $existingCount + 1;
+        $maxSequence = 0;
+        foreach ($existingCodes as $existingCode) {
+            $suffix = (int) substr((string) $existingCode, strlen($prefix));
+            if ($suffix > $maxSequence) {
+                $maxSequence = $suffix;
+            }
+        }
+
+        $sequence = $maxSequence + 1;
         do {
-            $code = $prefix . str_pad((string) $sequence, 3, '0', STR_PAD_LEFT);
+            $code = $prefix.str_pad((string) $sequence, 3, '0', STR_PAD_LEFT);
             $sequence++;
         } while (Booking::query()->where('code', $code)->exists());
 
@@ -129,7 +138,7 @@ class BookingService
     private function generateMidtransOrderId(): string
     {
         do {
-            $orderId = 'GOR-' . now('Asia/Jakarta')->format('Ymd') . '-' . Str::upper(Str::random(4));
+            $orderId = 'GOR-'.now('Asia/Jakarta')->format('Ymd').'-'.Str::upper(Str::random(4));
         } while (Booking::query()->where('order_id', $orderId)->exists());
 
         return $orderId;
@@ -159,13 +168,7 @@ class BookingService
                 ]);
             }
 
-            $nowJakarta = now('Asia/Jakarta');
-
-            if ($date === $nowJakarta->toDateString() && $startHour <= $nowJakarta->hour) {
-                throw ValidationException::withMessages([
-                    'start_hour' => 'Slot jam yang dipilih sudah lewat. Silakan pilih jam lain.',
-                ]);
-            }
+            $this->validateBookingTimeNotPassed($date, $startHour);
 
             if ($this->hasSlotConflict($court->id, $date, $startHour, $endHour)) {
                 throw ValidationException::withMessages([
@@ -442,84 +445,54 @@ class BookingService
         });
     }
 
-    public function submitPaymentMethod(Booking $booking, string $paymentMethod): Booking
-    {
-        if (! in_array($paymentMethod, ['qris', 'cash'], true)) {
-            throw ValidationException::withMessages([
-                'payment_method' => 'Metode pembayaran harus QRIS atau Tunai Kasir.',
-            ]);
-        }
-
-        return DB::transaction(function () use ($booking, $paymentMethod): Booking {
-            $booking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
-
-            if ($booking->status !== BookingStatus::MenungguPembayaran) {
-                throw ValidationException::withMessages([
-                    'payment_method' => 'Status booking ini tidak lagi menunggu pembayaran.',
-                ]);
-            }
-
-            if ($booking->expires_at && $booking->expires_at->copy()->addMinutes(Booking::PAYMENT_HOLD_GRACE_MINUTES)->lte(now('Asia/Jakarta'))) {
-                throw ValidationException::withMessages([
-                    'payment_method' => 'Waktu pembayaran booking ini sudah kedaluwarsa. Silakan buat booking baru.',
-                ]);
-            }
-
-            PaymentTransaction::query()->create([
-                'booking_id' => $booking->id,
-                'channel' => $paymentMethod,
-                'purpose' => 'full',
-                'amount' => (int) $booking->total_price,
-                'status' => 'waiting_verification',
-                'provider' => 'manual',
-                'notes' => $paymentMethod === 'qris'
-                    ? 'Pembayaran QRIS menunggu konfirmasi admin.'
-                    : 'Pembayaran tunai kasir menunggu konfirmasi admin.',
-            ]);
-
-            $booking->update([
-                'payment_scheme' => PaymentScheme::Lunas,
-                'status' => BookingStatus::MenungguVerifikasi,
-                'expires_at' => null,
-                'payment_proof' => null,
-                'payment_proof_label' => null,
-            ]);
-
-            return $booking->fresh();
-        });
-    }
-
     public function cancelBooking(Booking $booking, string $reason = 'Dibatalkan oleh pelanggan.'): Booking
     {
-        if ($booking->status !== BookingStatus::MenungguPembayaran) {
-            throw ValidationException::withMessages([
-                'booking' => 'Hanya booking dengan status menunggu pembayaran yang dapat dibatalkan.',
+        return DB::transaction(function () use ($booking, $reason): Booking {
+            $lockedBooking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+
+            if ($lockedBooking->status !== BookingStatus::MenungguPembayaran) {
+                throw ValidationException::withMessages([
+                    'booking' => 'Hanya booking dengan status menunggu pembayaran yang dapat dibatalkan.',
+                ]);
+            }
+
+            $lockedBooking->paymentTransactions()
+                ->whereIn('status', ['pending', 'waiting_verification'])
+                ->update(['status' => 'cancelled', 'updated_at' => now()]);
+
+            $lockedBooking->update([
+                'status' => BookingStatus::Dibatalkan,
+                'expires_at' => null,
+                'admin_notes' => $reason,
             ]);
-        }
 
-        $booking->update([
-            'status' => BookingStatus::Dibatalkan,
-            'admin_notes' => $reason,
-        ]);
-
-        return $booking->fresh();
+            return $lockedBooking->fresh();
+        });
     }
 
     public function cancelBookingByAdmin(Booking $booking, User $admin): Booking
     {
-        if (in_array($booking->status, [BookingStatus::Selesai, BookingStatus::Dibatalkan], true)) {
-            throw ValidationException::withMessages([
-                'status' => 'Booking yang sudah selesai atau dibatalkan tidak dapat dibatalkan kembali.',
+        return DB::transaction(function () use ($booking, $admin): Booking {
+            $lockedBooking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+
+            if (in_array($lockedBooking->status, [BookingStatus::Selesai, BookingStatus::Dibatalkan], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Booking yang sudah selesai atau dibatalkan tidak dapat dibatalkan kembali.',
+                ]);
+            }
+
+            $lockedBooking->paymentTransactions()
+                ->whereIn('status', ['pending', 'waiting_verification'])
+                ->update(['status' => 'cancelled', 'updated_at' => now()]);
+
+            $lockedBooking->update([
+                'status' => BookingStatus::Dibatalkan,
+                'expires_at' => null,
+                'admin_notes' => 'Dibatalkan / No-Show oleh '.$admin->name.'.',
             ]);
-        }
 
-        $booking->update([
-            'status' => BookingStatus::Dibatalkan,
-            'expires_at' => null,
-            'admin_notes' => 'Dibatalkan / No-Show oleh ' . $admin->name . '.',
-        ]);
-
-        return $booking->fresh();
+            return $lockedBooking->fresh();
+        });
     }
 
     public function verifyBooking(Booking $booking, User $admin, string $action, ?string $notes = null): Booking
@@ -588,36 +561,39 @@ class BookingService
         });
     }
 
-
     public function markCompleted(Booking $booking): Booking
     {
-        if ($booking->status !== BookingStatus::Dikonfirmasi) {
-            throw ValidationException::withMessages([
-                'status' => 'Hanya booking yang sudah dikonfirmasi yang dapat ditandai selesai.',
+        return DB::transaction(function () use ($booking): Booking {
+            $lockedBooking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+
+            if ($lockedBooking->status !== BookingStatus::Dikonfirmasi) {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya booking yang sudah dikonfirmasi yang dapat ditandai selesai.',
+                ]);
+            }
+
+            if ($lockedBooking->payment_status !== PaymentStatus::Lunas) {
+                throw ValidationException::withMessages([
+                    'payment_status' => 'Booking harus lunas sebelum dapat ditandai selesai.',
+                ]);
+            }
+
+            $endAt = $lockedBooking->date->copy()
+                ->setTime((int) $lockedBooking->end_hour, 0)
+                ->addMinutes(Booking::COMPLETION_GRACE_MINUTES);
+
+            if (now('Asia/Jakarta')->lt($endAt)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Booking hanya dapat ditandai selesai setelah jadwal berakhir dan melewati masa toleransi 15 menit.',
+                ]);
+            }
+
+            $lockedBooking->update([
+                'status' => BookingStatus::Selesai,
             ]);
-        }
 
-        if ($booking->payment_status !== PaymentStatus::Lunas) {
-            throw ValidationException::withMessages([
-                'payment_status' => 'Booking harus lunas sebelum dapat ditandai selesai.',
-            ]);
-        }
-
-        $endAt = $booking->date->copy()
-            ->setTime((int) $booking->end_hour, 0)
-            ->addMinutes(Booking::COMPLETION_GRACE_MINUTES);
-
-        if (now('Asia/Jakarta')->lt($endAt)) {
-            throw ValidationException::withMessages([
-                'status' => 'Booking hanya dapat ditandai selesai setelah jadwal berakhir dan melewati masa toleransi 15 menit.',
-            ]);
-        }
-
-        $booking->update([
-            'status' => BookingStatus::Selesai,
-        ]);
-
-        return $booking->fresh();
+            return $lockedBooking->fresh();
+        });
     }
 
     private function validateOperationalHours(int $startHour, int $endHour): void

@@ -18,7 +18,7 @@ class MidtransWebhookController extends Controller
         $payload = $request->validate([
             'order_id' => ['required', 'string'],
             'status_code' => ['required', 'string'],
-            'gross_amount' => ['required', 'string'],
+            'gross_amount' => ['required', 'string', 'max:32'],
             'signature_key' => ['required', 'string'],
             'transaction_status' => ['required', 'string'],
             'fraud_status' => ['nullable', 'string'],
@@ -54,6 +54,10 @@ class MidtransWebhookController extends Controller
                 return 'booking_not_pending';
             }
 
+            if (! $this->grossAmountMatchesTotal($payload['gross_amount'], (int) $booking->total_price)) {
+                return 'amount_mismatch';
+            }
+
             $payment = PaymentTransaction::query()
                 ->where('booking_id', $booking->id)
                 ->where('provider_order_id', $payload['order_id'])
@@ -77,6 +81,7 @@ class MidtransWebhookController extends Controller
                     'payment_type' => $paymentType,
                     'midtrans_transaction_id' => $transactionId,
                     'paid_at' => $paidAt,
+                    'expires_at' => null,
                 ]);
 
                 if ($payment) {
@@ -105,16 +110,21 @@ class MidtransWebhookController extends Controller
                 return 'paid';
             }
 
-            if (in_array($transactionStatus, ['expire', 'cancel', 'deny'], true)) {
+            $isDeniedCapture = $transactionStatus === 'capture' && ($payload['fraud_status'] ?? null) === 'deny';
+
+            if (in_array($transactionStatus, ['expire', 'cancel', 'deny'], true) || $isDeniedCapture) {
+                $finalStatus = $isDeniedCapture ? 'deny' : $transactionStatus;
+
                 $booking->update([
                     'status' => BookingStatus::Dibatalkan,
-                    'admin_notes' => 'Transaksi Midtrans '.$transactionStatus.'; slot dilepas otomatis.',
+                    'expires_at' => null,
+                    'admin_notes' => 'Transaksi Midtrans '.$finalStatus.'; slot dilepas otomatis.',
                 ]);
 
                 if ($payment) {
                     $payment->update([
                         'channel' => $paymentType ?: $payment->channel,
-                        'status' => match ($transactionStatus) {
+                        'status' => match ($finalStatus) {
                             'expire' => 'expired',
                             'cancel' => 'cancelled',
                             default => 'denied',
@@ -124,12 +134,33 @@ class MidtransWebhookController extends Controller
                     ]);
                 }
 
-                return $transactionStatus;
+                return $finalStatus;
             }
 
             return 'ignored';
         });
 
+        if ($result === 'amount_mismatch') {
+            return response()->json(['message' => 'Nominal transaksi Midtrans tidak sesuai dengan total booking.'], 422);
+        }
+
         return response()->json(['message' => $result], 200);
+    }
+
+    private function grossAmountMatchesTotal(string $grossAmount, int $expectedAmount): bool
+    {
+        if (preg_match('/^(\\d+)(?:\\.(\\d{1,2}))?$/D', $grossAmount, $matches) !== 1) {
+            return false;
+        }
+
+        $wholeAmount = filter_var($matches[1], FILTER_VALIDATE_INT);
+
+        if ($wholeAmount === false || $wholeAmount > intdiv(PHP_INT_MAX, 100)) {
+            return false;
+        }
+
+        $fractionalCents = (int) str_pad($matches[2] ?? '', 2, '0');
+
+        return ($wholeAmount * 100) + $fractionalCents === $expectedAmount * 100;
     }
 }
