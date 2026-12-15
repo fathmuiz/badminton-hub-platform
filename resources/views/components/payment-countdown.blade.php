@@ -44,7 +44,7 @@
             Sisa waktu: <span x-text="formattedTime"></span>
         </p>
         <p x-show="remainingSeconds === 0" x-cloak class="mt-1 text-sm" style="font-weight: 700;" role="status" aria-live="polite">
-            Waktu habis, memperbarui status...
+            Waktu pembayaran habis.
         </p>
     </div>
 </div>

@@ -73,7 +73,7 @@
             <p id="payment-regeneration-error" class="hidden mt-3 text-sm text-[#A82828]" role="alert"></p>
         @elseif(($booking['holdExpiresAtCarbon'] ?? null) && $booking['holdExpiresAtCarbon']->lte(now('Asia/Jakarta')))
             <div class="bg-[#FEF6E0] border border-[#E8C872] rounded-[3px] p-4 text-[#7A5912] text-sm" role="status">
-                Batas pembayaran telah lewat. Sistem sedang menyelaraskan status transaksi Midtrans; booking otomatis dibatalkan setelah masa toleransi 2 menit.
+                Batas pembayaran telah lewat. Sistem sedang menyelaraskan status transaksi Midtrans; booking otomatis dibatalkan setelah masa toleransi {{ \App\Models\Booking::PAYMENT_HOLD_GRACE_MINUTES }} menit.
             </div>
         @else
             <div class="bg-[#FDECEC] border border-[#F2BCBC] rounded-[3px] p-4 text-[#A82828] text-sm" role="alert">
@@ -90,6 +90,7 @@
             const payButton = document.getElementById('pay-button');
             const changePaymentMethodButton = document.getElementById('change-payment-method-button');
             const regenerationError = document.getElementById('payment-regeneration-error');
+            let currentSnapToken = @js($booking['snapToken']);
             const snapOptions = {
                 onSuccess: () => window.location.reload(),
                 onPending: () => window.location.reload(),
@@ -107,7 +108,7 @@
             if (payButton) {
                 payButton.addEventListener('click', () => {
                     try {
-                        openSnap(@js($booking['snapToken']));
+                        openSnap(currentSnapToken);
                     } catch (error) {
                         if (regenerationError) {
                             regenerationError.textContent = error.message;
@@ -144,7 +145,8 @@
                             throw new Error(result.errors?.payment?.[0] || result.message || 'Metode pembayaran tidak dapat diperbarui.');
                         }
 
-                        openSnap(result.snapToken);
+                        currentSnapToken = result.snapToken;
+                        openSnap(currentSnapToken);
                     } catch (error) {
                         if (regenerationError) {
                             regenerationError.textContent = error.message || 'Metode pembayaran tidak dapat diperbarui.';
@@ -173,7 +175,7 @@
                         window.location.reload();
                     }
                 } catch (error) {
-                    console.error('Gagal memeriksa status pembayaran.', error);
+                    // Abaikan gangguan jaringan sementara saat polling status.
                 }
             }, 5000);
         });

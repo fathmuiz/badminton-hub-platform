@@ -227,7 +227,7 @@ function adminOfflineBookingPage({ courts, bookings, timeSlots, today, clockNow 
             return this.bookings.some(booking =>
                 String(booking.courtId) === String(this.offlineForm.courtId)
                 && booking.date === this.offlineForm.date
-                && booking.status !== 'dibatalkan'
+                && booking.locksSlot
                 && hour >= booking.startHour
                 && hour < booking.endHour
             );

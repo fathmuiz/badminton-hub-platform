@@ -51,8 +51,8 @@
          },
          async changePassword() {
              this.pwMsg = null;
-             if (this.pw.next.length < 6) {
-                 this.pwMsg = { type: 'error', text: 'Password baru minimal 6 karakter.' };
+             if (this.pw.next.length < 8) {
+                 this.pwMsg = { type: 'error', text: 'Password baru minimal 8 karakter.' };
                  return;
              }
              if (this.pw.next !== this.pw.confirm) {

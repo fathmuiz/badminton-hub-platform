@@ -13,10 +13,10 @@
         bookings: @js($bookings),
         payments: @js($paymentTransactions ?? []),
         courts: @js($courts ?? []),
-        today: '{{ $todayDate }}',
-        monthDefault: '{{ $monthDefault }}',
-        rangeFromDefault: '{{ $rangeFromDefault }}',
-        rangeToDefault: '{{ $rangeToDefault }}'
+        today: @js($todayDate),
+        monthDefault: @js($monthDefault),
+        rangeFromDefault: @js($rangeFromDefault),
+        rangeToDefault: @js($rangeToDefault)
     })" x-init="initChart()">
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
@@ -374,7 +374,7 @@ function adminReportsPage({ bookings, payments, courts, today, monthDefault, ran
         },
 
         channelLabel(channel) {
-            return { manual_transfer: 'Transfer Manual', cash: 'Tunai', qris: 'QRIS' }[channel] || channel;
+            return { manual_transfer: 'Transfer Manual (riwayat lama)', cash: 'Tunai', qris: 'QRIS' }[channel] || channel;
         }
     };
 }

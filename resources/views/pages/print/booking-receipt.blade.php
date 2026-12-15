@@ -47,10 +47,16 @@
     @php
         $transaction = $booking->paymentTransactions->sortByDesc('id')->first();
         $paymentMethod = match ($transaction?->channel) {
-            'qris' => 'QRIS',
+            'qris', 'other_qris' => 'QRIS',
+            'gopay' => 'GoPay',
+            'shopeepay' => 'ShopeePay',
+            'bank_transfer' => 'Transfer Bank (VA)',
+            'echannel' => 'Mandiri Bill',
+            'credit_card' => 'Kartu Kredit',
+            'cstore' => 'Gerai Retail',
             'cash' => 'Tunai Kasir',
             'manual_transfer' => 'Transfer Manual (riwayat lama)',
-            default => 'Belum dipilih',
+            default => $transaction?->channel ? strtoupper(str_replace('_', ' ', (string) $transaction->channel)) : 'Belum dipilih',
         };
         $bookingStatus = $booking->status?->value ?? (string) $booking->status;
         $statusLabel = match ($bookingStatus) {

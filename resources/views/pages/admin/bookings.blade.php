@@ -403,11 +403,20 @@ function adminBookingsManager(initialBookings) {
         },
 
         paymentMethodLabel(method) {
+            if (!method) return 'Belum dipilih';
+
             return {
                 qris: 'QRIS',
+                other_qris: 'QRIS',
+                gopay: 'GoPay',
+                shopeepay: 'ShopeePay',
+                bank_transfer: 'Transfer Bank (VA)',
+                echannel: 'Mandiri Bill',
+                credit_card: 'Kartu Kredit',
+                cstore: 'Gerai Retail',
                 cash: 'Tunai Kasir',
                 manual_transfer: 'Transfer Manual (riwayat lama)',
-            }[method] || 'Belum dipilih';
+            }[method] || String(method).replace(/_/g, ' ').toUpperCase();
         },
 
         paymentBadgeClass(p) {
