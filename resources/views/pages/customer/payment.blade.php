@@ -29,7 +29,7 @@
                 <h2 style="font-weight: 700;" class="text-[#101D16]">Pembayaran Sudah Diproses</h2>
             @endif
             <p class="text-[#526158] mt-2 text-sm">Status booking: {{ str_replace('_', ' ', $booking['status']) }}</p>
-            <a href="{{ route('customer.history.detail', $booking['id']) }}" class="text-[#113D25] mt-4 inline-block hover:underline text-sm" style="font-weight: 600;">Lihat Detail Booking</a>
+            <a href="{{ route('customer.history.detail', $booking['publicId']) }}" class="text-[#113D25] mt-4 inline-block hover:underline text-sm" style="font-weight: 600;">Lihat Detail Booking</a>
         </div>
     @else
         <h1 class="text-[#101D16] mb-1.5 tracking-tight" style="font-weight: 800; font-size: 1.75rem;">Pembayaran Booking</h1>
@@ -61,6 +61,24 @@
             </button>
         @endif
 
+        @if (! config('midtrans.is_production'))
+            <section class="mt-4 bg-[#FEF6E0] border border-[#E8C872] rounded-[3px] p-4 text-[#7A5912]">
+                <p class="text-sm mb-3">Mode Uji Coba (Sandbox): Anda tidak perlu melakukan transfer sungguhan. Klik tombol di bawah untuk langsung mensimulasikan pembayaran QRIS berhasil.</p>
+                <form id="sandbox-simulation-form" method="POST" action="{{ route('customer.payment.simulate-sandbox', ['bookingPublicId' => $booking['publicId']]) }}">
+                    @csrf
+                    <button
+                        id="sandbox-simulation-button"
+                        type="submit"
+                        class="w-full bg-[#D9A736] text-[#0B2B1A] py-3 rounded-[3px] hover:bg-[#E8BC52] transition-colors text-sm uppercase tracking-wide disabled:opacity-60 disabled:cursor-wait"
+                        style="font-weight: 800;"
+                    >
+                        Simulasikan Pembayaran Berhasil
+                    </button>
+                </form>
+            </section>
+        @endif
+
+
         @if($holdIsActive)
             <button
                 id="change-payment-method-button"
@@ -84,18 +102,52 @@
 </div>
 
 @if($booking && $booking['status'] === 'menunggu_pembayaran')
-    <script src="{{ config('services.midtrans.is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}" data-client-key="{{ config('services.midtrans.client_key') }}"></script>
+    <script src="{{ config('midtrans.is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}" data-client-key="{{ config('midtrans.client_key') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const payButton = document.getElementById('pay-button');
+            const sandboxSimulationForm = document.getElementById('sandbox-simulation-form');
+            const sandboxSimulationButton = document.getElementById('sandbox-simulation-button');
             const changePaymentMethodButton = document.getElementById('change-payment-method-button');
             const regenerationError = document.getElementById('payment-regeneration-error');
+            const verifyUrl = @js(route('customer.payment.verify', ['bookingPublicId' => $booking['publicId']]));
+            const detailUrl = @js(route('customer.history.detail', ['bookingPublicId' => $booking['publicId']]));
             let currentSnapToken = @js($booking['snapToken']);
+            let verificationInProgress = false;
+
+            const verifyPayment = async () => {
+                if (verificationInProgress) return;
+
+                verificationInProgress = true;
+
+                try {
+                    const response = await fetch(verifyUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': @js(csrf_token()),
+                        },
+                        credentials: 'same-origin',
+                    });
+
+                    if (!response.ok) return;
+
+                    const result = await response.json();
+                    if (result.paid) {
+                        window.location.href = result.redirect_url || detailUrl;
+                    }
+                } catch (error) {
+                    // Polling and Snap callbacks retry silently after transient errors.
+                } finally {
+                    verificationInProgress = false;
+                }
+            };
+
             const snapOptions = {
-                onSuccess: () => window.location.reload(),
-                onPending: () => window.location.reload(),
-                onError: () => window.location.reload(),
-                onClose: () => {},
+                onSuccess: () => void verifyPayment(),
+                onPending: () => void verifyPayment(),
+                onError: () => void verifyPayment(),
+                onClose: () => void verifyPayment(),
             };
             const openSnap = (token) => {
                 if (!window.snap || !token) {
@@ -104,6 +156,13 @@
 
                 window.snap.pay(token, snapOptions);
             };
+
+            if (sandboxSimulationForm && sandboxSimulationButton) {
+                sandboxSimulationForm.addEventListener('submit', () => {
+                    sandboxSimulationButton.disabled = true;
+                    sandboxSimulationButton.textContent = 'Sedang mensimulasikan pembayaran...';
+                });
+            }
 
             if (payButton) {
                 payButton.addEventListener('click', () => {
@@ -118,6 +177,7 @@
                 });
             }
 
+
             if (changePaymentMethodButton) {
                 changePaymentMethodButton.addEventListener('click', async () => {
                     const originalLabel = changePaymentMethodButton.textContent;
@@ -130,7 +190,7 @@
                     }
 
                     try {
-                        const response = await fetch(@js(route('customer.payment.regenerate', ['bookingId' => $booking['id']])), {
+                        const response = await fetch(@js(route('customer.payment.regenerate', ['bookingPublicId' => $booking['publicId']])), {
                             method: 'POST',
                             headers: {
                                 'Accept': 'application/json',
@@ -159,25 +219,12 @@
                 });
             }
 
-            const statusUrl = @js(route('customer.history.status', ['bookingId' => $booking['id']]));
-            const pollId = window.setInterval(async () => {
-                try {
-                    const response = await fetch(statusUrl, {
-                        headers: { 'Accept': 'application/json' },
-                        credentials: 'same-origin',
-                    });
-
-                    if (!response.ok) return;
-
-                    const status = await response.json();
-                    if (status.payment_status === 'lunas' || status.status !== 'menunggu_pembayaran') {
-                        window.clearInterval(pollId);
-                        window.location.reload();
-                    }
-                } catch (error) {
-                    // Abaikan gangguan jaringan sementara saat polling status.
+            window.setInterval(() => void verifyPayment(), 5000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    void verifyPayment();
                 }
-            }, 5000);
+            });
         });
     </script>
 @endif
