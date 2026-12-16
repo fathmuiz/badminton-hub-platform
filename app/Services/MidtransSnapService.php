@@ -3,21 +3,56 @@
 namespace App\Services;
 
 use App\Models\Booking;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 class MidtransSnapService
 {
-    public function createToken(Booking $booking): string
+    public function getTransactionStatus(string $orderId): array
     {
-        $serverKey = (string) config('services.midtrans.server_key');
+        $serverKey = (string) config('midtrans.server_key');
 
         if ($serverKey === '') {
             throw new RuntimeException('MIDTRANS_SERVER_KEY belum dikonfigurasi.');
         }
 
-        $isProduction = (bool) config('services.midtrans.is_production');
+        $baseUrl = (bool) config('midtrans.is_production')
+            ? 'https://api.midtrans.com/v2/'
+            : 'https://api.sandbox.midtrans.com/v2/';
+        try {
+            $response = Http::acceptJson()
+                ->withBasicAuth($serverKey, '')
+                ->connectTimeout(3)
+                ->timeout(8)
+                ->get($baseUrl.rawurlencode($orderId).'/status');
+        } catch (ConnectionException $exception) {
+            throw new RuntimeException('Tidak dapat terhubung ke Midtrans status API.', 0, $exception);
+        }
+
+        if (! $response->successful()) {
+            throw new RuntimeException('Midtrans status API mengembalikan HTTP '.$response->status().'.');
+        }
+
+        $status = $response->json();
+
+        if (! is_array($status)) {
+            throw new RuntimeException('Midtrans tidak mengembalikan data status transaksi yang valid.');
+        }
+
+        return $status;
+    }
+
+    public function createToken(Booking $booking): string
+    {
+        $serverKey = (string) config('midtrans.server_key');
+
+        if ($serverKey === '') {
+            throw new RuntimeException('MIDTRANS_SERVER_KEY belum dikonfigurasi.');
+        }
+
+        $isProduction = (bool) config('midtrans.is_production');
         $endpoint = $isProduction
             ? 'https://app.midtrans.com/snap/v1/transactions'
             : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
@@ -53,7 +88,7 @@ class MidtransSnapService
             ]],
 
             'credit_card' => [
-                'secure' => (bool) config('services.midtrans.is_3ds', true),
+                'secure' => (bool) config('midtrans.is_3ds', true),
             ],
             'custom_expiry' => [
                 'order_time' => $booking->created_at
