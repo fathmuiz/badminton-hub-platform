@@ -27,9 +27,9 @@ class MidtransIntegrationTest extends TestCase
         parent::setUp();
 
         config([
-            'services.midtrans.server_key' => self::SERVER_KEY,
-            'services.midtrans.client_key' => 'SB-Mid-client-test',
-            'services.midtrans.is_production' => false,
+            'midtrans.server_key' => self::SERVER_KEY,
+            'midtrans.client_key' => 'SB-Mid-client-test',
+            'midtrans.is_production' => false,
         ]);
 
         Http::fake([
@@ -66,7 +66,7 @@ class MidtransIntegrationTest extends TestCase
         $customer = User::query()->findOrFail($booking->user_id);
 
         $response = $this->actingAs($customer)
-            ->postJson(route('customer.payment.regenerate', ['bookingId' => $booking->id]));
+            ->postJson(route('customer.payment.regenerate', ['bookingPublicId' => $booking->public_id]));
 
         $booking->refresh();
         $response->assertOk()
@@ -98,7 +98,7 @@ class MidtransIntegrationTest extends TestCase
         $this->travelTo($booking->expires_at->copy()->addSecond());
 
         $this->actingAs($customer)
-            ->postJson(route('customer.payment.regenerate', ['bookingId' => $booking->id]))
+            ->postJson(route('customer.payment.regenerate', ['bookingPublicId' => $booking->public_id]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('payment');
 
@@ -109,7 +109,7 @@ class MidtransIntegrationTest extends TestCase
 
     public function test_production_snap_request_only_enables_qris(): void
     {
-        config(['services.midtrans.is_production' => true]);
+        config(['midtrans.is_production' => true]);
         Http::fake([
             'https://app.midtrans.com/snap/v1/transactions' => Http::response(['token' => 'snap-production-test-token'], 200),
         ]);
@@ -158,6 +158,165 @@ class MidtransIntegrationTest extends TestCase
             ->assertOk()
             ->assertJson(['message' => 'already_paid']);
         $this->assertSame(1, PaymentTransaction::query()->where('booking_id', $booking->id)->count());
+    }
+
+    public function test_active_payment_verification_marks_booking_paid_idempotently(): void
+    {
+        $booking = $this->createBooking();
+        $customer = User::query()->findOrFail($booking->user_id);
+        $this->fakeTransactionStatus($booking);
+
+        $verificationUrl = route('customer.payment.verify', ['bookingPublicId' => $booking->public_id]);
+        $this->actingAs($customer)
+            ->postJson($verificationUrl)
+            ->assertOk()
+            ->assertJsonPath('paid', true)
+            ->assertJsonPath('payment_status', PaymentStatus::Lunas->value)
+            ->assertJsonPath('redirect_url', route('customer.history.detail', ['bookingPublicId' => $booking->public_id]));
+
+        $this->postJson($verificationUrl)
+            ->assertOk()
+            ->assertJsonPath('paid', true);
+
+        $this->assertSame(BookingStatus::Dikonfirmasi, $booking->fresh()->status);
+        $this->assertSame(PaymentStatus::Lunas, $booking->fresh()->payment_status);
+        $this->assertDatabaseCount('payment_transactions', 1);
+        $this->assertDatabaseHas('payment_transactions', [
+            'booking_id' => $booking->id,
+            'provider_order_id' => $booking->order_id,
+            'provider_transaction_id' => 'midtrans-active-transaction-123',
+            'status' => 'paid',
+        ]);
+        Http::assertSent(fn ($request): bool => $request->method() === 'GET'
+            && $request->url() === 'https://api.sandbox.midtrans.com/v2/'.$booking->order_id.'/status');
+    }
+
+    public function test_sandbox_simulation_marks_payment_paid_and_redirects_idempotently(): void
+    {
+        $booking = $this->createBooking();
+        $customer = User::query()->findOrFail($booking->user_id);
+        $simulationUrl = route('customer.payment.simulate-sandbox', ['bookingPublicId' => $booking->public_id]);
+
+        $this->actingAs($customer)
+            ->post($simulationUrl)
+            ->assertRedirect(route('customer.history.detail', ['bookingPublicId' => $booking->public_id]));
+
+        $booking->refresh();
+        $this->assertSame(BookingStatus::Dikonfirmasi, $booking->status);
+        $this->assertSame(PaymentStatus::Lunas, $booking->payment_status);
+        $this->assertSame($booking->total_price, $booking->paid_amount);
+        $this->assertSame(0, $booking->remaining_amount);
+        $this->assertDatabaseHas('payment_transactions', [
+            'booking_id' => $booking->id,
+            'provider' => 'midtrans',
+            'provider_order_id' => $booking->order_id,
+            'provider_transaction_id' => 'sandbox-simulation-'.$booking->order_id,
+            'channel' => 'qris',
+            'status' => 'paid',
+            'notes' => 'Pembayaran dikonfirmasi oleh simulasi pembayaran Sandbox.',
+        ]);
+
+        $this->post($simulationUrl)
+            ->assertRedirect(route('customer.history.detail', ['bookingPublicId' => $booking->public_id]));
+        $this->assertDatabaseCount('payment_transactions', 1);
+    }
+
+    public function test_sandbox_simulation_is_not_found_in_production_mode(): void
+    {
+        $booking = $this->createBooking();
+        $customer = User::query()->findOrFail($booking->user_id);
+        config(['midtrans.is_production' => true]);
+
+        $this->actingAs($customer)
+            ->post(route('customer.payment.simulate-sandbox', ['bookingPublicId' => $booking->public_id]))
+            ->assertNotFound();
+
+        $this->assertSame(BookingStatus::MenungguPembayaran, $booking->fresh()->status);
+        $this->assertSame(PaymentStatus::BelumBayar, $booking->fresh()->payment_status);
+    }
+
+    public function test_sandbox_simulation_rejects_a_booking_owned_by_another_user(): void
+    {
+        $booking = $this->createBooking();
+        $otherCustomer = User::factory()->create(['role' => UserRole::Customer]);
+
+        $this->actingAs($otherCustomer)
+            ->post(route('customer.payment.simulate-sandbox', ['bookingPublicId' => $booking->public_id]))
+            ->assertNotFound();
+
+        $this->assertSame(BookingStatus::MenungguPembayaran, $booking->fresh()->status);
+        $this->assertSame(PaymentStatus::BelumBayar, $booking->fresh()->payment_status);
+    }
+
+    public function test_payment_page_displays_one_click_sandbox_simulation(): void
+    {
+        $booking = $this->createBooking();
+        $customer = User::query()->findOrFail($booking->user_id);
+
+        $this->actingAs($customer)
+            ->get(route('customer.payment', ['bookingPublicId' => $booking->public_id]))
+            ->assertOk()
+            ->assertSee('Mode Uji Coba (Sandbox): Anda tidak perlu melakukan transfer sungguhan. Klik tombol di bawah untuk langsung mensimulasikan pembayaran QRIS berhasil.')
+            ->assertSee('Simulasikan Pembayaran Berhasil')
+            ->assertSee('Bayar Sekarang');
+    }
+
+    public function test_capture_requires_midtrans_fraud_status_accept(): void
+    {
+        $booking = $this->createBooking();
+        $customer = User::query()->findOrFail($booking->user_id);
+        $this->fakeTransactionStatus($booking, [
+            'transaction_status' => 'capture',
+            'fraud_status' => 'challenge',
+        ]);
+
+        $this->actingAs($customer)
+            ->postJson(route('customer.payment.verify', ['bookingPublicId' => $booking->public_id]))
+            ->assertOk()
+            ->assertJsonPath('paid', false)
+            ->assertJsonPath('payment_status', PaymentStatus::BelumBayar->value);
+
+        $this->assertSame(BookingStatus::MenungguPembayaran, $booking->fresh()->status);
+        $this->assertSame(PaymentStatus::BelumBayar, $booking->fresh()->payment_status);
+    }
+
+    public function test_payment_page_redirects_when_booking_is_already_paid(): void
+    {
+        $booking = $this->createBooking();
+        $customer = User::query()->findOrFail($booking->user_id);
+        $booking->update([
+            'status' => BookingStatus::Dikonfirmasi,
+            'payment_status' => PaymentStatus::Lunas,
+            'paid_amount' => $booking->total_price,
+            'remaining_amount' => 0,
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('customer.payment', ['bookingPublicId' => $booking->public_id]))
+            ->assertRedirect(route('customer.history.detail', ['bookingPublicId' => $booking->public_id]));
+
+        $this->actingAs($customer)
+            ->get(route('customer.history.detail', ['bookingPublicId' => $booking->public_id]))
+            ->assertOk()
+            ->assertSee('PEMBAYARAN BERHASIL / LUNAS')
+            ->assertSee($booking->code)
+            ->assertSee('Lapangan Merah')
+            ->assertSee('Total Harga Sewa')
+            ->assertSee('Kembali ke Riwayat')
+            ->assertSee('Cetak / PDF');
+    }
+
+    public function test_payment_page_redirects_after_active_midtrans_settlement_verification(): void
+    {
+        $booking = $this->createBooking();
+        $customer = User::query()->findOrFail($booking->user_id);
+        $this->fakeTransactionStatus($booking);
+
+        $this->actingAs($customer)
+            ->get(route('customer.payment', ['bookingPublicId' => $booking->public_id]))
+            ->assertRedirect(route('customer.history.detail', ['bookingPublicId' => $booking->public_id]));
+
+        $this->assertSame(PaymentStatus::Lunas, $booking->fresh()->payment_status);
     }
 
     public function test_invalid_webhook_signature_is_rejected(): void
@@ -226,6 +385,25 @@ class MidtransIntegrationTest extends TestCase
             'booking_id' => $booking->id,
             'provider_order_id' => $booking->order_id,
             'status' => 'expired',
+        ]);
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $overrides
+     */
+    private function fakeTransactionStatus(Booking $booking, array $overrides = []): void
+    {
+        Http::fake([
+            'https://api.sandbox.midtrans.com/v2/*/status' => Http::response([
+                'order_id' => $booking->order_id,
+                'status_code' => '200',
+                'gross_amount' => number_format((int) $booking->total_price, 2, '.', ''),
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+                'payment_type' => 'qris',
+                'transaction_id' => 'midtrans-active-transaction-123',
+                ...$overrides,
+            ], 200),
         ]);
     }
 
