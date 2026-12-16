@@ -37,31 +37,31 @@ class HistoryController extends Controller
         return view('pages.customer.history', $data);
     }
 
-    public function show(Request $request, int $bookingId, BookingService $bookingService): View
+    public function show(Request $request, string $bookingPublicId, BookingService $bookingService): View
     {
         $bookingService->expirePaymentHolds();
         $bookingService->syncCompletedBookings();
 
         $data = $this->baseViewData();
-        $booking = Booking::query()
-            ->where('user_id', $request->user()->id)
-            ->find($bookingId);
+        $booking = $request->user()->bookings()
+            ->where('public_id', $bookingPublicId)
+            ->firstOrFail();
 
-        $data['booking'] = $booking ? [
+        $data['booking'] = [
             ...$booking->toFrontendArray(),
             'holdExpiresAtCarbon' => $booking->expires_at,
-        ] : null;
+        ];
 
         return view('pages.customer.booking-detail', $data);
     }
 
-    public function status(Request $request, int $bookingId, BookingService $bookingService): JsonResponse
+    public function status(Request $request, string $bookingPublicId, BookingService $bookingService): JsonResponse
     {
         $bookingService->expirePaymentHolds();
 
-        $booking = Booking::query()
-            ->where('user_id', $request->user()->id)
-            ->findOrFail($bookingId);
+        $booking = $request->user()->bookings()
+            ->where('public_id', $bookingPublicId)
+            ->firstOrFail();
 
         return response()->json([
             'status' => $booking->status instanceof BookingStatus ? $booking->status->value : (string) $booking->status,
@@ -69,21 +69,21 @@ class HistoryController extends Controller
         ]);
     }
 
-    public function receipt(Request $request, int $bookingId): View
+    public function receipt(Request $request, string $bookingPublicId): View
     {
-        $booking = Booking::query()
+        $booking = $request->user()->bookings()
             ->with('paymentTransactions')
-            ->where('user_id', $request->user()->id)
-            ->findOrFail($bookingId);
+            ->where('public_id', $bookingPublicId)
+            ->firstOrFail();
 
         return view('pages.print.booking-receipt', ['booking' => $booking]);
     }
 
-    public function cancel(Request $request, int $bookingId, BookingService $bookingService): RedirectResponse
+    public function cancel(Request $request, string $bookingPublicId, BookingService $bookingService): RedirectResponse
     {
-        $booking = Booking::query()
-            ->where('user_id', $request->user()->id)
-            ->findOrFail($bookingId);
+        $booking = $request->user()->bookings()
+            ->where('public_id', $bookingPublicId)
+            ->firstOrFail();
 
         $bookingService->cancelBooking($booking);
 

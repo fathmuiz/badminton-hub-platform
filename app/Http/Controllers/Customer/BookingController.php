@@ -68,6 +68,6 @@ class BookingController extends Controller
             endHour: (int) $validated['end_hour'],
         );
 
-        return redirect()->route('customer.payment', ['bookingId' => $booking->id]);
+        return redirect()->route('customer.payment', ['bookingPublicId' => $booking->public_id]);
     }
 }

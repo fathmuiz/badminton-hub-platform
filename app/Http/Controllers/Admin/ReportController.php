@@ -36,7 +36,7 @@ class ReportController extends Controller
         $data['paymentTransactions'] = $this->mapPaymentTransactions(
             PaymentTransaction::query()
                 ->with('booking')
-                ->where('status', 'paid')
+                ->whereIn('status', PaymentTransaction::SETTLED_STATUSES)
                 ->whereNotNull('paid_at')
                 ->orderByDesc('paid_at')
                 ->get(),
@@ -59,7 +59,7 @@ class ReportController extends Controller
         [$periodStart, $periodEnd, $periodLabel] = $this->periodFor($validated);
         $paymentQuery = PaymentTransaction::query()
             ->with('booking')
-            ->where('status', 'paid')
+            ->whereIn('status', PaymentTransaction::SETTLED_STATUSES)
             ->whereNotNull('paid_at')
             ->whereBetween('paid_at', [$periodStart, $periodEnd])
             ->orderBy('paid_at')
