@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'code',
@@ -48,6 +49,13 @@ class Booking extends Model
     public const PAYMENT_HOLD_GRACE_MINUTES = 2;
 
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::creating(function (Booking $booking): void {
+            $booking->public_id ??= (string) Str::uuid();
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -140,6 +148,7 @@ class Booking extends Model
      *
      * @return array{
      *     id: int,
+     *     publicId: string,
      *     code: string,
      *     customerId: int|null,
      *     customerName: string,
@@ -173,6 +182,7 @@ class Booking extends Model
 
         return [
             'id' => $this->id,
+            'publicId' => (string) $this->public_id,
             'code' => $this->code,
             'customerId' => $this->user_id,
             'customerName' => $this->customer_name,

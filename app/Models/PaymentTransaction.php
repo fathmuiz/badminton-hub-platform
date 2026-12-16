@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class PaymentTransaction extends Model
 {
+    public const SETTLED_STATUSES = ['paid', 'settlement'];
+
     protected $hidden = ['proof_path'];
 
     /**
