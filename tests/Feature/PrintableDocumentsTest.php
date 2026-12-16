@@ -75,7 +75,7 @@ class PrintableDocumentsTest extends TestCase
             'cash',
         );
 
-        $customerResponse = $this->actingAs($customer)->get(route('customer.history.receipt', $booking->id));
+        $customerResponse = $this->actingAs($customer)->get(route('customer.history.receipt', $booking->public_id));
         $customerResponse->assertOk()
             ->assertSee($booking->code)
             ->assertSee('Pelanggan Receipt')
@@ -89,8 +89,21 @@ class PrintableDocumentsTest extends TestCase
             ->assertDontSee('<img', false)
             ->assertDontSee('<canvas', false);
 
+        $this->actingAs($customer)
+            ->get(route('customer.history.detail', $booking->public_id))
+            ->assertOk()
+            ->assertSee($booking->code);
+
+        $this->actingAs($customer)
+            ->get(route('customer.history.detail', $booking->id))
+            ->assertNotFound();
+
         $this->actingAs($otherCustomer)
-            ->get(route('customer.history.receipt', $booking->id))
+            ->get(route('customer.history.detail', $booking->public_id))
+            ->assertNotFound();
+
+        $this->actingAs($otherCustomer)
+            ->get(route('customer.history.receipt', $booking->public_id))
             ->assertNotFound();
 
         $this->actingAs($admin)

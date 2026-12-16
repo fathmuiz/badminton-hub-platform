@@ -27,9 +27,9 @@ class CustomerBookingFlowTest extends TestCase
         parent::setUp();
 
         config([
-            'services.midtrans.server_key' => 'SB-Mid-server-test',
-            'services.midtrans.client_key' => 'SB-Mid-client-test',
-            'services.midtrans.is_production' => false,
+            'midtrans.server_key' => 'SB-Mid-server-test',
+            'midtrans.client_key' => 'SB-Mid-client-test',
+            'midtrans.is_production' => false,
         ]);
 
         Http::fake([
@@ -87,7 +87,7 @@ class CustomerBookingFlowTest extends TestCase
         $booking = Booking::query()->firstOrFail();
         $this->assertSame(110000, $booking->total_price);
         $this->assertSame(BookingStatus::MenungguPembayaran, $booking->status);
-        $response->assertRedirect(route('customer.payment', ['bookingId' => $booking->id]));
+        $response->assertRedirect(route('customer.payment', ['bookingPublicId' => $booking->public_id]));
 
         $this->actingAs($otherCustomer)->post('/booking', [
             'court_id' => $court->id,
@@ -96,13 +96,13 @@ class CustomerBookingFlowTest extends TestCase
             'end_hour' => 21,
         ])->assertSessionHasErrors('start_hour');
 
-        $this->actingAs($otherCustomer)->post("/payment/{$booking->id}", [
+        $this->actingAs($otherCustomer)->post("/payment/{$booking->public_id}", [
             'payment_scheme' => 'lunas',
             'payment_method' => 'qris',
         ])->assertMethodNotAllowed();
         $this->actingAs($customer)->get("/bookings/{$booking->id}/payment-proof.jpg")->assertNotFound();
 
-        $this->actingAs($customer)->get("/payment/{$booking->id}")
+        $this->actingAs($customer)->get("/payment/{$booking->public_id}")
             ->assertOk()
             ->assertSee('Lunas 100%')
             ->assertSee('Pilih metode pembayaran yang tersedia')
@@ -156,7 +156,7 @@ class CustomerBookingFlowTest extends TestCase
         $booking = Booking::query()->firstOrFail();
 
         $this->actingAs($customer)
-            ->post("/history/{$booking->id}/cancel")
+            ->post("/history/{$booking->public_id}/cancel")
             ->assertRedirect(route('customer.history'));
 
         $this->assertSame(BookingStatus::Dibatalkan, $booking->fresh()->status);
@@ -227,7 +227,7 @@ class CustomerBookingFlowTest extends TestCase
         ]);
 
         $newBooking = Booking::query()->latest('id')->firstOrFail();
-        $response->assertRedirect(route('customer.payment', ['bookingId' => $newBooking->id]));
+        $response->assertRedirect(route('customer.payment', ['bookingPublicId' => $newBooking->public_id]));
         $this->assertSame(BookingStatus::MenungguPembayaran, $newBooking->status);
         $this->assertTrue($bookingService->hasSlotConflict($court->id, $date, 18, 21));
     }
@@ -340,7 +340,7 @@ class CustomerBookingFlowTest extends TestCase
             ->assertSee('Sisa waktu:')
             ->assertSee('window.setInterval', false);
 
-        $this->actingAs($customer)->get("/payment/{$booking->id}")
+        $this->actingAs($customer)->get("/payment/{$booking->public_id}")
             ->assertOk()
             ->assertSee("Batas bayar pukul {$deadline} WIB")
             ->assertSee('Sisa waktu:')
@@ -368,7 +368,7 @@ class CustomerBookingFlowTest extends TestCase
             ->assertDontSee('Batas bayar pukul');
         $this->assertSame(BookingStatus::Dibatalkan, $historyBooking->fresh()->status);
 
-        $this->actingAs($customer)->get("/payment/{$paymentBooking->id}")
+        $this->actingAs($customer)->get("/payment/{$paymentBooking->public_id}")
             ->assertOk()
             ->assertSee('Pembayaran Sudah Diproses')
             ->assertSee('dibatalkan')
