@@ -27,8 +27,7 @@ class DatabaseSeeder extends Seeder
 
         $now = Carbon::now('Asia/Jakarta');
 
-        // 1. Courts
-        $courtA = Court::query()->firstOrCreate(
+        $courtMerah = Court::query()->firstOrCreate(
             ['name' => 'Lapangan Merah'],
             [
                 'price_per_hour' => Court::PRICE_PER_HOUR,
@@ -38,7 +37,7 @@ class DatabaseSeeder extends Seeder
             ],
         );
 
-        $courtB = Court::query()->firstOrCreate(
+        $courtHijau = Court::query()->firstOrCreate(
             ['name' => 'Lapangan Hijau'],
             [
                 'price_per_hour' => Court::PRICE_PER_HOUR,
@@ -48,7 +47,7 @@ class DatabaseSeeder extends Seeder
             ],
         );
 
-        $courtC = Court::query()->firstOrCreate(
+        $courtBiru = Court::query()->firstOrCreate(
             ['name' => 'Lapangan Biru'],
             [
                 'price_per_hour' => Court::PRICE_PER_HOUR,
@@ -62,7 +61,6 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        // 2. Demo & Sample Users
         $andi = User::query()->create([
             'name' => 'Andi Pratama',
             'email' => 'andi.pratama@gmail.com',
@@ -153,352 +151,190 @@ class DatabaseSeeder extends Seeder
             'email_verified_at' => $now,
         ]);
 
-        // 3. Bookings (current + recent + historical for analytics)
-        $dToday = $now->format('Y-m-d');
-        $dTomorrow = $now->copy()->addDay()->format('Y-m-d');
-        $dPlus2 = $now->copy()->addDays(2)->format('Y-m-d');
-        $dPlus3 = $now->copy()->addDays(3)->format('Y-m-d');
-        $dMinus1 = $now->copy()->subDay()->format('Y-m-d');
-        $dMinus2 = $now->copy()->subDays(2)->format('Y-m-d');
-        $dMinus4 = $now->copy()->subDays(4)->format('Y-m-d');
-
-        $codePrefix = fn (string $date, string $seq): string => 'LB-'.str_replace('-', '', $date).'-'.$seq;
-        $twoHoursPrice = 2 * Court::PRICE_PER_HOUR;
-        $threeHoursPrice = 3 * Court::PRICE_PER_HOUR;
-
-        $seedBookings = [
-            [
-                'code' => $codePrefix($dTomorrow, '001'),
-                'user' => $andi,
-                'court' => $courtA,
-                'date' => $dTomorrow,
-                'start_hour' => 19,
-                'end_hour' => 21,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => $twoHoursPrice,
-                'remaining_amount' => 0,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::Lunas,
-                'status' => BookingStatus::Dikonfirmasi,
-                'booking_source' => BookingSource::Online,
-                'channel' => 'qris',
-                'provider' => 'midtrans',
-                'order_id' => 'GOR-'.str_replace('-', '', $dTomorrow).'-SD01',
-                'paid_at' => $now->copy()->subHours(4),
-                'admin_notes' => null,
-                'verified_by' => $admin->id,
-                'verified_at' => $now->copy()->subHours(4),
-            ],
-            [
-                'code' => $codePrefix($dToday, '002'),
-                'user' => $andi,
-                'court' => $courtB,
-                'date' => $dToday,
-                'start_hour' => 20,
-                'end_hour' => 22,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => $twoHoursPrice,
-                'remaining_amount' => 0,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::Lunas,
-                'status' => BookingStatus::Dikonfirmasi,
-                'booking_source' => BookingSource::Online,
-                'channel' => 'qris',
-                'provider' => 'midtrans',
-                'order_id' => 'GOR-'.str_replace('-', '', $dToday).'-SD02',
-                'paid_at' => $now->copy()->subHours(3),
-                'admin_notes' => null,
-            ],
-            [
-                'code' => $codePrefix($dPlus2, '003'),
-                'user' => $andi,
-                'court' => $courtA,
-                'date' => $dPlus2,
-                'start_hour' => 16,
-                'end_hour' => 18,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => 0,
-                'remaining_amount' => $twoHoursPrice,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::BelumBayar,
-                'status' => BookingStatus::MenungguPembayaran,
-                'booking_source' => BookingSource::Online,
-                'channel' => 'qris',
-                'provider' => 'midtrans',
-                'order_id' => 'GOR-'.str_replace('-', '', $dPlus2).'-SD03',
-                'expires_at' => $now->copy()->addMinutes(15),
-                'admin_notes' => null,
-            ],
-            [
-                'code' => $codePrefix($dMinus1, '004'),
-                'user' => $andi,
-                'court' => $courtC,
-                'date' => $dMinus1,
-                'start_hour' => 18,
-                'end_hour' => 20,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => $twoHoursPrice,
-                'remaining_amount' => 0,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::Lunas,
-                'status' => BookingStatus::Selesai,
-                'booking_source' => BookingSource::Online,
-                'channel' => 'qris',
-                'provider' => 'midtrans',
-                'order_id' => 'GOR-'.str_replace('-', '', $dMinus1).'-SD04',
-                'paid_at' => $now->copy()->subDay(),
-                'admin_notes' => null,
-                'verified_by' => $admin->id,
-                'verified_at' => $now->copy()->subDay(),
-            ],
-            [
-                'code' => $codePrefix($dMinus4, '005'),
-                'user' => $andi,
-                'court' => $courtA,
-                'date' => $dMinus4,
-                'start_hour' => 8,
-                'end_hour' => 10,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => 0,
-                'remaining_amount' => $twoHoursPrice,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::BelumBayar,
-                'status' => BookingStatus::Dibatalkan,
-                'booking_source' => BookingSource::Online,
-                'admin_notes' => 'Dibatalkan oleh pelanggan sebelum melakukan pembayaran.',
-            ],
-            [
-                'code' => $codePrefix($dToday, '006'),
-                'user' => $budi,
-                'court' => $courtA,
-                'date' => $dToday,
-                'start_hour' => 8,
-                'end_hour' => 10,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => $twoHoursPrice,
-                'remaining_amount' => 0,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::Lunas,
-                'status' => BookingStatus::Dikonfirmasi,
-                'booking_source' => BookingSource::Online,
-                'channel' => 'qris',
-                'provider' => 'midtrans',
-                'order_id' => 'GOR-'.str_replace('-', '', $dToday).'-SD06',
-                'paid_at' => $now->copy()->subHours(12),
-                'admin_notes' => null,
-                'verified_by' => $admin->id,
-                'verified_at' => $now->copy()->subHours(12),
-            ],
-            [
-                'code' => $codePrefix($dToday, '007'),
-                'user' => $ahmad,
-                'court' => $courtA,
-                'date' => $dToday,
-                'start_hour' => 17,
-                'end_hour' => 19,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => $twoHoursPrice,
-                'remaining_amount' => 0,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::Lunas,
-                'status' => BookingStatus::Dikonfirmasi,
-                'booking_source' => BookingSource::Offline,
-                'channel' => 'cash',
-                'provider' => 'manual',
-                'paid_at' => $now->copy()->subHours(4),
-                'admin_notes' => 'Booking offline via WhatsApp / Kasir GOR.',
-                'verified_by' => $admin->id,
-                'verified_at' => $now->copy()->subHours(4),
-            ],
-            [
-                'code' => $codePrefix($dToday, '008'),
-                'user' => $diana,
-                'court' => $courtC,
-                'date' => $dToday,
-                'start_hour' => 19,
-                'end_hour' => 22,
-                'total_price' => $threeHoursPrice,
-                'paid_amount' => 0,
-                'remaining_amount' => $threeHoursPrice,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::BelumBayar,
-                'status' => BookingStatus::MenungguVerifikasi,
-                'booking_source' => BookingSource::Online,
-                'channel' => 'qris',
-                'provider' => 'manual',
-                'admin_notes' => null,
-            ],
-            [
-                'code' => $codePrefix($dToday, '009'),
-                'user' => $rizky,
-                'court' => $courtA,
-                'date' => $dToday,
-                'start_hour' => 13,
-                'end_hour' => 15,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => 0,
-                'remaining_amount' => $twoHoursPrice,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::BelumBayar,
-                'status' => BookingStatus::MenungguPembayaran,
-                'booking_source' => BookingSource::Online,
-                'channel' => 'qris',
-                'provider' => 'midtrans',
-                'order_id' => 'GOR-'.str_replace('-', '', $dToday).'-SD09',
-                'expires_at' => $now->copy()->addMinutes(15),
-                'admin_notes' => null,
-            ],
-            [
-                'code' => $codePrefix($dMinus2, '010'),
-                'user' => $siti,
-                'court' => $courtB,
-                'date' => $dMinus2,
-                'start_hour' => 17,
-                'end_hour' => 19,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => $twoHoursPrice,
-                'remaining_amount' => 0,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::Lunas,
-                'status' => BookingStatus::Selesai,
-                'booking_source' => BookingSource::Online,
-                'channel' => 'qris',
-                'provider' => 'midtrans',
-                'order_id' => 'GOR-'.str_replace('-', '', $dMinus2).'-SD10',
-                'paid_at' => $now->copy()->subDays(2),
-                'admin_notes' => null,
-                'verified_by' => $admin->id,
-                'verified_at' => $now->copy()->subDays(2),
-            ],
-            [
-                'code' => $codePrefix($dPlus3, '011'),
-                'user' => $lina,
-                'court' => $courtB,
-                'date' => $dPlus3,
-                'start_hour' => 9,
-                'end_hour' => 11,
-                'total_price' => $twoHoursPrice,
-                'paid_amount' => $twoHoursPrice,
-                'remaining_amount' => 0,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::Lunas,
-                'status' => BookingStatus::Dikonfirmasi,
-                'booking_source' => BookingSource::Offline,
-                'channel' => 'cash',
-                'provider' => 'manual',
-                'paid_at' => $now->copy()->subHours(6),
-                'admin_notes' => 'Member rutin pagi.',
-                'verified_by' => $admin->id,
-                'verified_at' => $now->copy()->subHours(6),
-            ],
+        $additionalCustomerAccounts = [
+            ['Dewi Anggraini', 'dewi.anggraini@gmail.com', '08770000001', '2024-11-12'],
+            ['Fajar Nugroho', 'fajar.nugroho@gmail.com', '08770000002', '2025-04-18'],
+            ['Nanda Puspita', 'nanda.puspita@gmail.com', '08770000003', '2025-06-03'],
+            ['Dimas Saputra', 'dimas.saputra@gmail.com', '08770000004', '2025-07-21'],
+            ['Rani Oktaviani', 'rani.oktaviani@gmail.com', '08770000005', '2025-08-09'],
+            ['Arif Setiawan', 'arif.setiawan@gmail.com', '08770000006', '2025-09-14'],
+            ['Putri Maharani', 'putri.maharani@gmail.com', '08770000007', '2025-10-02'],
+            ['Eko Prasetyo', 'eko.prasetyo@gmail.com', '08770000008', '2025-10-27'],
+            ['Wulan Kartika', 'wulan.kartika@gmail.com', '08770000009', '2025-11-05'],
+            ['Yusuf Ramadhan', 'yusuf.ramadhan@gmail.com', '08770000010', '2025-11-22'],
         ];
 
-        // Additional historical completed bookings across previous days and months for rich analytics
-        $historicalConfigs = [
-            ['offsetDays' => 3, 'user' => $budi, 'court' => $courtA, 'start' => 18, 'end' => 21],
-            ['offsetDays' => 3, 'user' => $diana, 'court' => $courtB, 'start' => 19, 'end' => 22],
-            ['offsetDays' => 5, 'user' => $lina, 'court' => $courtC, 'start' => 8, 'end' => 10],
-            ['offsetDays' => 6, 'user' => $siti, 'court' => $courtA, 'start' => 16, 'end' => 19],
-            ['offsetDays' => 10, 'user' => $ahmad, 'court' => $courtB, 'start' => 18, 'end' => 21],
-            ['offsetDays' => 14, 'user' => $diana, 'court' => $courtC, 'start' => 19, 'end' => 22],
-            ['offsetDays' => 35, 'user' => $budi, 'court' => $courtA, 'start' => 17, 'end' => 20],
-            ['offsetDays' => 45, 'user' => $lina, 'court' => $courtB, 'start' => 8, 'end' => 11],
-            ['offsetDays' => 68, 'user' => $siti, 'court' => $courtC, 'start' => 18, 'end' => 21],
-            ['offsetDays' => 95, 'user' => $diana, 'court' => $courtA, 'start' => 19, 'end' => 22],
-            ['offsetDays' => 125, 'user' => $ahmad, 'court' => $courtB, 'start' => 17, 'end' => 20],
-            ['offsetDays' => 155, 'user' => $budi, 'court' => $courtC, 'start' => 18, 'end' => 21],
-        ];
-
-        $seq = 12;
-        foreach ($historicalConfigs as $cfg) {
-            $dStr = $now->copy()->subDays($cfg['offsetDays'])->format('Y-m-d');
-            $total = ($cfg['end'] - $cfg['start']) * Court::PRICE_PER_HOUR;
-            $seqStr = str_pad((string) $seq++, 3, '0', STR_PAD_LEFT);
-            $paidAt = $now->copy()->subDays($cfg['offsetDays']);
-
-            $seedBookings[] = [
-                'code' => $codePrefix($dStr, $seqStr),
-                'user' => $cfg['user'],
-                'court' => $cfg['court'],
-                'date' => $dStr,
-                'start_hour' => $cfg['start'],
-                'end_hour' => $cfg['end'],
-                'total_price' => $total,
-                'paid_amount' => $total,
-                'remaining_amount' => 0,
-                'payment_scheme' => PaymentScheme::Lunas,
-                'payment_status' => PaymentStatus::Lunas,
-                'status' => BookingStatus::Selesai,
-                'booking_source' => BookingSource::Online,
-                'channel' => 'qris',
-                'provider' => 'midtrans',
-                'order_id' => 'GOR-'.str_replace('-', '', $dStr).'-S'.$seqStr,
-                'paid_at' => $paidAt,
-                'admin_notes' => null,
-                'verified_by' => $admin->id,
-                'verified_at' => $paidAt,
-            ];
+        $additionalCustomers = [];
+        foreach ($additionalCustomerAccounts as [$name, $email, $phone, $joinedAt]) {
+            $additionalCustomers[] = User::query()->create([
+                'name' => $name,
+                'email' => $email,
+                'phone' => $phone,
+                'password' => Hash::make('password123'),
+                'role' => UserRole::Customer,
+                'joined_at' => $joinedAt,
+                'email_verified_at' => $now,
+            ]);
         }
 
-        foreach ($seedBookings as $b) {
-            $booking = Booking::query()->create([
-                'code' => $b['code'],
-                'order_id' => $b['order_id'] ?? null,
-                'user_id' => $b['user']->id,
-                'customer_name' => $b['user']->name,
-                'customer_email' => $b['user']->email,
-                'customer_phone' => $b['user']->phone ?? '-',
-                'court_id' => $b['court']->id,
-                'court_name' => $b['court']->name,
-                'date' => $b['date'],
-                'start_hour' => $b['start_hour'],
-                'end_hour' => $b['end_hour'],
-                'total_price' => $b['total_price'],
-                'paid_amount' => $b['paid_amount'],
-                'remaining_amount' => $b['remaining_amount'],
-                'payment_scheme' => $b['payment_scheme'],
-                'payment_status' => $b['payment_status'],
-                'status' => $b['status'],
-                'payment_type' => $b['payment_status'] === PaymentStatus::Lunas ? ($b['channel'] ?? null) : null,
-                'paid_at' => $b['paid_at'] ?? null,
-                'expires_at' => $b['expires_at'] ?? null,
-                'booking_source' => $b['booking_source'],
-                'admin_notes' => $b['admin_notes'],
-                'verified_by' => $b['verified_by'] ?? null,
-                'verified_at' => $b['verified_at'] ?? null,
-            ]);
+        $customers = array_merge(
+            [$andi, $budi, $siti, $ahmad, $diana, $rizky, $lina],
+            $additionalCustomers,
+        );
+        $courts = [$courtMerah, $courtHijau, $courtBiru];
+        $today = $now->copy()->startOfDay();
+        $pendingSlotIndexes = [
+            0 => [0, 1],
+            1 => [0],
+            2 => [0],
+            3 => [0],
+        ];
+        $cancelledOffsets = [-2, -6, -10, -15, -20];
+        $expiredOffsets = [-2, -10];
+        $offlineNotes = ['Booking rutin mingguan', 'Main bareng kantor', 'Walk-in'];
+        $sequence = 1;
 
-            if ($b['status'] === BookingStatus::Dibatalkan) {
-                continue;
+        for ($dayOffset = -21; $dayOffset <= 5; $dayOffset++) {
+            $date = $today->copy()->addDays($dayOffset);
+            $isToday = $dayOffset === 0;
+            $isWeekend = $date->isWeekend();
+            $isBusyWeekday = in_array($date->dayOfWeekIso, [1, 3, 5], true);
+            $dailyBookingCount = $isToday || $isWeekend ? 3 : ($isBusyWeekday ? 2 : 1);
+
+            if ($isToday) {
+                $slots = [
+                    ['start' => 16, 'duration' => 2],
+                    ['start' => 18, 'duration' => 1],
+                    ['start' => 20, 'duration' => 2],
+                ];
+            } elseif ($isWeekend) {
+                $slots = [
+                    ['start' => 9, 'duration' => 2],
+                    ['start' => 15, 'duration' => 3],
+                    ['start' => 18, 'duration' => 2],
+                ];
+            } elseif ($dailyBookingCount === 2) {
+                $slots = [
+                    ['start' => 16, 'duration' => 2],
+                    ['start' => 19, 'duration' => 3],
+                ];
+            } else {
+                $weekdayStartHours = [17, 18, 19];
+                $weekdayDurations = [1, 2, 3];
+                $slotIndex = abs($dayOffset) % count($weekdayStartHours);
+
+                $slots = [[
+                    'start' => $weekdayStartHours[$slotIndex],
+                    'duration' => $weekdayDurations[$slotIndex],
+                ]];
             }
 
-            $txStatus = match ($b['status']) {
-                BookingStatus::MenungguPembayaran => 'pending',
-                BookingStatus::MenungguVerifikasi => 'waiting_verification',
-                default => 'paid',
-            };
+            foreach (array_slice($slots, 0, $dailyBookingCount) as $slotIndex => $slot) {
+                $isCancelled = $slotIndex === 0 && in_array($dayOffset, $cancelledOffsets, true);
+                $isExpired = $isCancelled && in_array($dayOffset, $expiredOffsets, true);
+                $isPending = in_array($slotIndex, $pendingSlotIndexes[$dayOffset] ?? [], true);
+                $bookingStatus = match (true) {
+                    $isCancelled => BookingStatus::Dibatalkan,
+                    $isPending => BookingStatus::MenungguPembayaran,
+                    $dayOffset < 0 => BookingStatus::Selesai,
+                    default => BookingStatus::Dikonfirmasi,
+                };
+                $bookingSource = $isPending || $isExpired || $sequence % 4 !== 0
+                    ? BookingSource::Online
+                    : BookingSource::Offline;
+                $paymentStatus = in_array($bookingStatus, [BookingStatus::Selesai, BookingStatus::Dikonfirmasi], true)
+                    ? PaymentStatus::Lunas
+                    : PaymentStatus::BelumBayar;
+                $startHour = $slot['start'];
+                $endHour = $startHour + $slot['duration'];
+                $totalPrice = $slot['duration'] * Court::PRICE_PER_HOUR;
+                $expiresAt = match (true) {
+                    $isPending => $now->copy()->addMinutes(15),
+                    $isExpired => $date->copy()->subDay()->setTime(12, 0),
+                    default => null,
+                };
+                $orderId = $bookingSource === BookingSource::Online
+                    ? 'GOR-'.$date->format('Ymd').'-SD'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT)
+                    : null;
+                $paidAt = $paymentStatus === PaymentStatus::Lunas
+                    ? $now->copy()->subDays(max(0, -$dayOffset))->subMinutes(30)
+                    : null;
+                $adminNotes = match (true) {
+                    $isExpired => 'Masa pembayaran habis; booking dilepas otomatis.',
+                    $isCancelled => 'Dibatalkan pelanggan sebelum jadwal bermain.',
+                    $bookingSource === BookingSource::Offline => $offlineNotes[($sequence - 1) % count($offlineNotes)],
+                    default => null,
+                };
+                $court = $courts[$slotIndex];
+                $customer = $customers[($sequence - 1) % count($customers)];
 
-            PaymentTransaction::query()->create([
-                'booking_id' => $booking->id,
-                'channel' => $b['channel'] ?? 'qris',
-                'purpose' => 'full',
-                'amount' => $b['total_price'],
-                'status' => $txStatus,
-                'provider' => $b['provider'] ?? 'midtrans',
-                'provider_order_id' => $b['order_id'] ?? null,
-                'expires_at' => $b['expires_at'] ?? null,
-                'paid_at' => $txStatus === 'paid' ? ($b['paid_at'] ?? $now) : null,
-                'verified_by' => $txStatus === 'paid'
-                    ? ($b['verified_by'] ?? (($b['provider'] ?? null) === 'manual' ? $admin->id : null))
-                    : null,
-                'verified_at' => $txStatus === 'paid'
-                    ? ($b['verified_at'] ?? (($b['provider'] ?? null) === 'manual' ? $now : null))
-                    : null,
-                'notes' => 'Data seed transaksi pembayaran.',
-            ]);
+                $booking = Booking::query()->create([
+                    'code' => 'LB-'.$date->format('Ymd').'-'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT),
+                    'order_id' => $orderId,
+                    'user_id' => $customer->id,
+                    'customer_name' => $customer->name,
+                    'customer_email' => $customer->email,
+                    'customer_phone' => $customer->phone ?? '-',
+                    'court_id' => $court->id,
+                    'court_name' => $court->name,
+                    'date' => $date->format('Y-m-d'),
+                    'start_hour' => $startHour,
+                    'end_hour' => $endHour,
+                    'total_price' => $totalPrice,
+                    'paid_amount' => $paymentStatus === PaymentStatus::Lunas ? $totalPrice : 0,
+                    'remaining_amount' => $paymentStatus === PaymentStatus::Lunas ? 0 : $totalPrice,
+                    'payment_scheme' => PaymentScheme::Lunas,
+                    'payment_status' => $paymentStatus,
+                    'status' => $bookingStatus,
+                    'payment_type' => $paymentStatus === PaymentStatus::Lunas
+                        ? ($bookingSource === BookingSource::Online ? 'qris' : 'cash')
+                        : null,
+                    'paid_at' => $paidAt,
+                    'expires_at' => $expiresAt,
+                    'booking_source' => $bookingSource,
+                    'admin_notes' => $adminNotes,
+                    'verified_by' => $bookingSource === BookingSource::Offline && $paymentStatus === PaymentStatus::Lunas
+                        ? $admin->id
+                        : null,
+                    'verified_at' => $bookingSource === BookingSource::Offline && $paymentStatus === PaymentStatus::Lunas
+                        ? $paidAt
+                        : null,
+                ]);
+
+                $transactionStatus = match (true) {
+                    $isPending => 'pending',
+                    $isExpired => 'expired',
+                    $isCancelled => 'cancelled',
+                    $bookingSource === BookingSource::Offline => 'paid',
+                    default => 'settlement',
+                };
+                $transactionIsPaid = in_array($transactionStatus, ['paid', 'settlement'], true);
+
+                PaymentTransaction::query()->create([
+                    'booking_id' => $booking->id,
+                    'channel' => $bookingSource === BookingSource::Online ? 'qris' : 'cash',
+                    'purpose' => 'full',
+                    'amount' => $totalPrice,
+                    'status' => $transactionStatus,
+                    'provider' => $bookingSource === BookingSource::Online ? 'midtrans' : 'manual',
+                    'provider_order_id' => $orderId,
+                    'expires_at' => $expiresAt,
+                    'paid_at' => $transactionIsPaid ? $paidAt : null,
+                    'verified_by' => $transactionStatus === 'paid' ? $admin->id : null,
+                    'verified_at' => $transactionStatus === 'paid' ? $paidAt : null,
+                    'notes' => match (true) {
+                        $isPending => 'Menunggu pembayaran QRIS.',
+                        $isExpired => 'Pembayaran QRIS kedaluwarsa.',
+                        $isCancelled => 'Booking dibatalkan sebelum dibayar.',
+                        $bookingSource === BookingSource::Offline => 'Pembayaran tunai di kasir GOR.',
+                        default => 'Pembayaran QRIS Midtrans berhasil.',
+                    },
+                ]);
+
+                $sequence++;
+            }
         }
 
-        // 4. Initial Backup Logs
         BackupLog::query()->create([
             'filename' => 'lebah_badminton_backup_'.$now->copy()->subDays(1)->format('Y-m-d_His').'.json',
             'format' => 'JSON',
