@@ -31,7 +31,7 @@ class BookingAnalyticsService
             ->count();
 
         $monthlyRevenue = (int) PaymentTransaction::query()
-            ->where('status', 'paid')
+            ->whereIn('status', PaymentTransaction::SETTLED_STATUSES)
             ->whereBetween('paid_at', [$monthStart, $monthEnd])
             ->sum('amount');
 
@@ -77,7 +77,7 @@ class BookingAnalyticsService
             ->get();
 
         $recentPayments = PaymentTransaction::query()
-            ->where('status', 'paid')
+            ->whereIn('status', PaymentTransaction::SETTLED_STATUSES)
             ->whereBetween('paid_at', [$windowStart, $windowEnd])
             ->get();
 
@@ -141,7 +141,7 @@ class BookingAnalyticsService
 
             $bookedHours = $monthBookings->sum(fn (Booking $booking): int => max(1, $booking->end_hour - $booking->start_hour));
             $monthRevenue = (int) PaymentTransaction::query()
-                ->where('status', 'paid')
+                ->whereIn('status', PaymentTransaction::SETTLED_STATUSES)
                 ->whereBetween('paid_at', [$monthStart, $monthEnd])
                 ->sum('amount');
 

@@ -153,7 +153,7 @@ class BookingService
     ): Booking {
         $this->validateOperationalHours($startHour, $endHour);
 
-        if (! config('services.midtrans.server_key') || ! config('services.midtrans.client_key')) {
+        if (! config('midtrans.server_key') || ! config('midtrans.client_key')) {
             throw ValidationException::withMessages([
                 'payment' => 'Konfigurasi Midtrans belum lengkap. Silakan hubungi administrator.',
             ]);
@@ -261,7 +261,7 @@ class BookingService
 
     public function regenerateSnapToken(Booking $booking): Booking
     {
-        if (! config('services.midtrans.server_key') || ! config('services.midtrans.client_key')) {
+        if (! config('midtrans.server_key') || ! config('midtrans.client_key')) {
             throw ValidationException::withMessages([
                 'payment' => 'Konfigurasi Midtrans belum lengkap. Silakan hubungi administrator.',
             ]);
@@ -538,7 +538,9 @@ class BookingService
                     : 'Pembayaran tidak dapat dikonfirmasi oleh admin/kasir.'),
             ]);
 
-            $paidAmount = (int) $booking->paymentTransactions()->where('status', 'paid')->sum('amount');
+            $paidAmount = (int) $booking->paymentTransactions()
+                ->whereIn('status', PaymentTransaction::SETTLED_STATUSES)
+                ->sum('amount');
             $paymentStatus = $this->paymentStatusForAmount($paidAmount, (int) $booking->total_price);
             $isRejectedWithoutPreviousPayment = $action === 'reject' && $paidAmount === 0;
 
