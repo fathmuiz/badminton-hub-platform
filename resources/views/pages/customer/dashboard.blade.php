@@ -38,7 +38,7 @@
                     </p>
                 </div>
             </div>
-            <a href="{{ route('customer.payment', $pendingPayment['id']) }}"
+            <a href="{{ route('customer.payment', $pendingPayment['publicId']) }}"
                class="bg-[#0B2B1A] text-[#F6EBD0] px-4 py-2 rounded-[3px] text-xs uppercase tracking-wider hover:bg-[#14452B] transition-colors flex-shrink-0 text-center"
                style="font-weight: 700;">
                 Bayar Sekarang
@@ -125,7 +125,7 @@
         @else
             <div class="bg-white border border-[#DCE1DB] rounded-[3px] divide-y divide-[#ECEEEB]">
                 @foreach($recentBookings as $booking)
-                    <a href="{{ route('customer.history.detail', $booking['id']) }}"
+                    <a href="{{ route('customer.history.detail', $booking['publicId']) }}"
                        class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAFAF8] transition-colors group">
                         <div class="flex items-center gap-3">
                             <div class="w-9 h-9 bg-[#EEF1EC] border border-[#DCE1DB] rounded-[2px] flex items-center justify-center flex-shrink-0">

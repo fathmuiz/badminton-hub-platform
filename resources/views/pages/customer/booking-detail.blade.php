@@ -35,12 +35,22 @@
             $remainingAmount = (int) ($booking['remainingAmount'] ?? 0);
         @endphp
 
+        @if(($booking['paymentStatus'] ?? '') === 'lunas')
+            <section class="bg-[#E7F3EC] border border-[#B4D8C1] rounded-[3px] p-4 mb-5 text-[#114A2B]" role="status" aria-live="polite">
+                <div class="flex items-center gap-2 mb-1">
+                    <x-icon name="check-circle" class="w-5 h-5 shrink-0" />
+                    <h2 class="inline-flex rounded-xs border border-[#B4D8C1] bg-white px-2 py-1 text-xs uppercase tracking-wide" style="font-weight: 800;">PEMBAYARAN BERHASIL / LUNAS</h2>
+                </div>
+                <p class="text-sm">Booking Anda sudah dibayar penuh. Simpan halaman ini atau cetak bukti pembayaran.</p>
+            </section>
+        @endif
+
         <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
             <h1 style="font-weight: 800; font-size: 1.5rem;" class="text-[#101D16] tracking-tight">Detail Booking</h1>
             <div class="flex items-center gap-2">
                 <x-status-badge type="payment" :status="$booking['paymentStatus'] ?? 'belum_bayar'" />
                 <x-status-badge type="booking" :status="$booking['status']" />
-                <a href="{{ route('customer.history.receipt', $booking['id']) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 border border-[#CFD6CE] px-3 py-2 rounded-[3px] text-xs text-[#0B2B1A] hover:border-[#113D25]" style="font-weight: 700;">
+                <a href="{{ route('customer.history.receipt', $booking['publicId']) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 border border-[#CFD6CE] px-3 py-2 rounded-[3px] text-xs text-[#0B2B1A] hover:border-[#113D25]" style="font-weight: 700;">
                     <x-icon name="printer" class="w-4 h-4" />Cetak / PDF
                 </a>
             </div>
@@ -144,7 +154,7 @@
 
 
         @if($booking['status'] === 'menunggu_pembayaran')
-            <a href="{{ route('customer.payment', $booking['id']) }}"
+            <a href="{{ route('customer.payment', $booking['publicId']) }}"
                class="block w-full text-center bg-[#D9A736] text-[#0B2B1A] py-3.5 rounded-[3px] hover:bg-[#E8BC52] transition-colors text-sm uppercase tracking-wide"
                style="font-weight: 800;">
                 Lanjutkan Pembayaran

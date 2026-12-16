@@ -10,7 +10,7 @@
     $historyBookings = $myCollection->whereIn('status', ['selesai', 'dibatalkan'])->values();
 @endphp
 
-<div x-data="{ activeTab: 'aktif', cancelBookingId: null, cancelCode: '' }">
+<div x-data="{ activeTab: 'aktif', cancelBookingPublicId: null, cancelCode: '' }">
     <p class="text-[#B8861E] text-xs uppercase tracking-[0.18em] mb-1" style="font-weight: 700;">Status &amp; Riwayat</p>
     <h1 class="text-[#101D16] mb-1.5 tracking-tight" style="font-weight: 800; font-size: 1.75rem;">Booking Saya</h1>
     <p class="text-[#526158] mb-6 text-sm">Pantau status pembayaran reservasi aktif dan riwayat bermain Anda.</p>
@@ -93,20 +93,20 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-3">
-                            <a href="{{ route('customer.history.detail', $booking['id']) }}" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
+                            <a href="{{ route('customer.history.detail', $booking['publicId']) }}" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
                                 Detail <x-icon name="chevron-right" class="w-4 h-4" />
                             </a>
-                            <a href="{{ route('customer.history.receipt', $booking['id']) }}" target="_blank" rel="noopener" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
+                            <a href="{{ route('customer.history.receipt', $booking['publicId']) }}" target="_blank" rel="noopener" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
                                 Cetak / PDF <x-icon name="printer" class="w-4 h-4" />
                             </a>
                             @if($booking['status'] === 'menunggu_pembayaran')
-                                <a href="{{ route('customer.payment', $booking['id']) }}"
+                                <a href="{{ route('customer.payment', $booking['publicId']) }}"
                                    class="px-4 py-2 bg-[#D9A736] text-[#0B2B1A] text-xs uppercase tracking-wider rounded-[3px] hover:bg-[#E8BC52] transition-colors"
                                    style="font-weight: 800;">
                                     Bayar Sekarang
                                 </a>
                                 <button type="button"
-                                        @click="cancelBookingId = '{{ $booking['id'] }}'; cancelCode = '{{ $booking['code'] }}'"
+                                        @click="cancelBookingPublicId = '{{ $booking['publicId'] }}'; cancelCode = '{{ $booking['code'] }}'"
                                         class="px-4 py-2 bg-[#FDECEC] border border-[#F2BCBC] text-[#A82828] text-xs uppercase tracking-wider rounded-[3px] hover:bg-[#FADADA] transition-colors"
                                         style="font-weight: 700;">
                                     Batalkan
@@ -159,10 +159,10 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-3">
-                            <a href="{{ route('customer.history.detail', $booking['id']) }}" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
+                            <a href="{{ route('customer.history.detail', $booking['publicId']) }}" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
                                 Detail <x-icon name="chevron-right" class="w-4 h-4" />
                             </a>
-                            <a href="{{ route('customer.history.receipt', $booking['id']) }}" target="_blank" rel="noopener" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
+                            <a href="{{ route('customer.history.receipt', $booking['publicId']) }}" target="_blank" rel="noopener" class="flex items-center gap-1 text-[#113D25] text-sm hover:underline" style="font-weight: 700;">
                                 Cetak / PDF <x-icon name="printer" class="w-4 h-4" />
                             </a>
                         </div>
@@ -173,8 +173,8 @@
     </div>
 
     {{-- Modal Konfirmasi Batalkan Booking --}}
-    <div x-show="cancelBookingId !== null" x-cloak class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-        <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-6 max-w-sm w-full" @click.outside="cancelBookingId = null">
+    <div x-show="cancelBookingPublicId !== null" x-cloak class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+        <div class="bg-white border border-[#DCE1DB] rounded-[3px] p-6 max-w-sm w-full" @click.outside="cancelBookingPublicId = null">
             <div class="w-11 h-11 bg-[#FDECEC] border border-[#F2BCBC] rounded-[3px] flex items-center justify-center mx-auto mb-4">
                 <x-icon name="x" class="w-5 h-5 text-[#A82828]" />
             </div>
@@ -182,11 +182,11 @@
             <p class="text-center text-xs font-mono text-[#526158] mb-2" x-text="cancelCode"></p>
             <p class="text-center text-[#526158] text-sm mb-6">Slot yang sudah dibatalkan akan kembali terbuka untuk pelanggan lain.</p>
             <div class="flex gap-2.5">
-                <button type="button" @click="cancelBookingId = null"
+                <button type="button" @click="cancelBookingPublicId = null"
                         class="flex-1 py-2.5 border border-[#CFD6CE] rounded-[3px] text-[#101D16] hover:bg-[#F6F5F0] text-sm" style="font-weight: 600;">
                     Tidak
                 </button>
-                <form method="POST" :action="'/history/' + cancelBookingId + '/cancel'" class="flex-1">
+                <form method="POST" :action="'/history/' + cancelBookingPublicId + '/cancel'" class="flex-1">
                     @csrf
                     <button type="submit"
                             class="w-full py-2.5 bg-[#A82828] text-white rounded-[3px] hover:bg-[#8E2020] text-sm" style="font-weight: 700;">
