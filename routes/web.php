@@ -52,14 +52,20 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', [CustomerDashboardController::class, 'index'])->name('customer.dashboard');
     Route::get('/booking', [CustomerBookingController::class, 'index'])->name('customer.booking');
     Route::post('/booking', [CustomerBookingController::class, 'store'])->name('customer.booking.store');
-    Route::get('/payment/{bookingId}', [CustomerPaymentController::class, 'show'])->name('customer.payment');
-    Route::post('/payment/{bookingId}/regenerate', [CustomerPaymentController::class, 'regenerate'])->name('customer.payment.regenerate');
+    Route::get('/payment/{bookingPublicId}', [CustomerPaymentController::class, 'show'])->name('customer.payment');
+    Route::post('/payment/{bookingPublicId}/verify', [CustomerPaymentController::class, 'verify'])
+        ->middleware('throttle:30,1')
+        ->name('customer.payment.verify');
+    Route::post('/payment/{bookingPublicId}/simulate-sandbox', [CustomerPaymentController::class, 'simulateSandbox'])
+        ->middleware('throttle:30,1')
+        ->name('customer.payment.simulate-sandbox');
+    Route::post('/payment/{bookingPublicId}/regenerate', [CustomerPaymentController::class, 'regenerate'])->name('customer.payment.regenerate');
 
     Route::get('/history', [CustomerHistoryController::class, 'index'])->name('customer.history');
-    Route::post('/history/{bookingId}/cancel', [CustomerHistoryController::class, 'cancel'])->name('customer.history.cancel');
-    Route::get('/history/{bookingId}', [CustomerHistoryController::class, 'show'])->name('customer.history.detail');
-    Route::get('/history/{bookingId}/status', [CustomerHistoryController::class, 'status'])->name('customer.history.status');
-    Route::get('/history/{bookingId}/receipt', [CustomerHistoryController::class, 'receipt'])->name('customer.history.receipt');
+    Route::post('/history/{bookingPublicId}/cancel', [CustomerHistoryController::class, 'cancel'])->name('customer.history.cancel');
+    Route::get('/history/{bookingPublicId}', [CustomerHistoryController::class, 'show'])->name('customer.history.detail');
+    Route::get('/history/{bookingPublicId}/status', [CustomerHistoryController::class, 'status'])->name('customer.history.status');
+    Route::get('/history/{bookingPublicId}/receipt', [CustomerHistoryController::class, 'receipt'])->name('customer.history.receipt');
 
     Route::get('/profile', [CustomerDashboardController::class, 'profile'])->name('customer.profile');
 
