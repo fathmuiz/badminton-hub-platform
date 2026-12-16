@@ -1,58 +1,96 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Hall GOR Badminton Lebah
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi web untuk membantu pelanggan melihat jadwal dan memesan lapangan di Hall GOR Badminton Lebah. Admin dapat mengelola lapangan, jadwal, booking, pembayaran, dan laporan.
 
-## About Laravel
+## Fitur
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+### Customer
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- Membuat akun dan masuk ke aplikasi.
+- Melihat ketersediaan lapangan dan memesan jadwal bermain.
+- Membayar booking melalui Midtrans Snap; QRIS tersedia sesuai konfigurasi akun Midtrans.
+- Melihat status serta riwayat booking dan mencetak bukti booking.
+- Mengelola profil akun.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Admin
 
-## Learning Laravel
+- Mengelola data lapangan, jadwal, dan booking langsung di lokasi.
+- Memeriksa booking dan pembayaran, termasuk pembayaran QRIS atau tunai di kasir.
+- Melihat data customer, laporan, dan ringkasan aktivitas.
+- Membuat serta mengelola backup data.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Jam operasional yang digunakan aplikasi adalah **07.00–22.00 WIB**.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Teknologi
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+- PHP 8.3+ dan Laravel 13
+- MariaDB
+- Tailwind CSS 4 dan Vite
+- Alpine.js dan Chart.js
+- Midtrans Snap
 
-## Agentic Development
+## Instalasi lokal
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### Prasyarat
 
-```bash
-composer require laravel/boost --dev
+Pastikan PHP 8.3 atau lebih baru, Composer, Node.js/npm, dan MariaDB sudah terpasang.
 
-php artisan boost:install
-```
+### Langkah-langkah
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+1. Clone repositori dan masuk ke folder proyek:
 
-## Contributing
+   ```bash
+   git clone https://github.com/fathmuiz/badminton-hub-platform.git
+   cd badminton-hub-platform
+   ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+2. Pasang dependensi PHP dan buat file konfigurasi lokal:
 
-## Code of Conduct
+   ```bash
+   composer install
+   cp .env.example .env
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+   Jika menggunakan Windows PowerShell, gunakan `Copy-Item .env.example .env` sebagai pengganti perintah `cp`.
 
-## Security Vulnerabilities
+3. Buat database kosong di MariaDB, misalnya `badminton_hub`, lalu sesuaikan pengaturan database di `.env`:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+   ```dotenv
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=badminton_hub
+   DB_USERNAME=root
+   DB_PASSWORD=password_database
+   ```
 
-## License
+4. Isi kredensial Midtrans Sandbox di `.env` untuk pengujian pembayaran:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+   ```dotenv
+   MIDTRANS_SERVER_KEY=your-sandbox-server-key
+   MIDTRANS_CLIENT_KEY=your-sandbox-client-key
+   MIDTRANS_IS_PRODUCTION=false
+   ```
+
+   Jangan masukkan kredensial asli atau file `.env` ke commit.
+
+5. Buat application key, jalankan migrasi dan data awal, lalu siapkan aset frontend:
+
+   ```bash
+   php artisan key:generate
+   php artisan migrate --seed
+   npm install
+   npm run build
+   ```
+
+   Seeder menyediakan data awal untuk pengembangan lokal. Jangan gunakan data demo sebagai konfigurasi produksi.
+
+6. Jalankan aplikasi:
+
+   ```bash
+   php artisan serve
+   ```
+
+   Buka <http://127.0.0.1:8000> di browser. Untuk menjalankan tugas terjadwal lokal—termasuk melepas slot booking ketika batas waktu pembayarannya habis—jalankan `php artisan schedule:work` di terminal terpisah.
+
+Untuk membuat akun admin lokal, jalankan `php artisan admin:provision` dan ikuti pertanyaannya. Fitur email seperti OTP memerlukan konfigurasi SMTP di `.env`.
